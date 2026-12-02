@@ -33,6 +33,9 @@ file inputs travel together in one \verb{tuple val(meta), path(...)}
 input led by a \code{meta} map, every output is emitted as
 \verb{tuple val(meta), path(...)} so that map flows on to the next
 process, and the process \code{tag} is \verb{$\{meta.id\}}.
+Input files are staged under \verb{inputs/} in the task work directory
+with their original names, so an output cannot overwrite an input
+and an index file stays next to the file it indexes.
 Passing \code{meta = FALSE} emits plain \code{path} inputs and tags with the
 first input file's name instead, for pipelines without meta maps.
 }
