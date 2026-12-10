@@ -120,7 +120,8 @@ nextflowModule <- function(job, image = NULL, file = NULL,
                            if (is.logical(e$default))
                                tolower(as.character(e$default))
                            else e$default),
-                if (isTRUE(e$required)) "required")
+                if (isTRUE(e$required)) "required"
+                else if (.optionalNoDefault(e)) "optional; null when unset")
             paste(extras, collapse = "; ")
         } else {
             e$format
@@ -152,6 +153,14 @@ nextflowModule <- function(job, image = NULL, file = NULL,
     options <- unlist(lapply(job$options, function(o)
         c(comment_for(o, "option"), sprintf("val %s", .nfVar(o$name)))))
 
+    ## Options without a default are passed only when the caller supplies a
+    ## value, so the flag is decided when the process runs.
+    opt_args <- unlist(lapply(job$options, function(o)
+        if (.optionalNoDefault(o))
+            sprintf("def %s_arg = (%s != null) ? \"--%s %s\" : ''",
+                    .nfVar(o$name), .nfVar(o$name), o$name,
+                    .nfSquote(.nfVar(o$name)))))
+
     ## Values are quoted with embedded single quotes escaped, so a path
     ## or option value containing a quote cannot break the shell.
     script <- c(
@@ -159,7 +168,11 @@ nextflowModule <- function(job, image = NULL, file = NULL,
         vapply(job$inputs, function(e)
             sprintf("    --%s %s \\\\", e$name, .nfSquote(.nfVar(e$name))), ""),
         vapply(job$options, function(o)
-            sprintf("    --%s %s \\\\", o$name, .nfSquote(.nfVar(o$name))), ""),
+            if (.optionalNoDefault(o))
+                sprintf("    ${%s_arg} \\\\", .nfVar(o$name))
+            else
+                sprintf("    --%s %s \\\\", o$name,
+                        .nfSquote(.nfVar(o$name))), ""),
         vapply(job$outputs, function(e)
             sprintf("    --%s '%s' \\\\", e$name, out_file(e)), "")
     )
@@ -206,6 +219,7 @@ nextflowModule <- function(job, image = NULL, file = NULL,
         indent(outputs, 4),
         "",
         "    script:",
+        indent(opt_args, 4),
         "    \"\"\"",
         indent(script, 4),
         "    \"\"\"",
