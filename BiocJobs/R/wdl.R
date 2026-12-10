@@ -145,7 +145,9 @@ wdlTask <- function(job, image = NULL, file = NULL) {
     }
     for (o in job$options) {
         type <- .wdlType(o$type)
-        decls <- c(decls, if (is.null(o$default))
+        decls <- c(decls, if (.optionalNoDefault(o))
+            sprintf("%s? %s", type, .wdlVar(o$name))
+        else if (is.null(o$default))
             sprintf("%s %s", type, .wdlVar(o$name))
         else
             sprintf("%s %s = %s", type, .wdlVar(o$name),
@@ -159,6 +161,16 @@ wdlTask <- function(job, image = NULL, file = NULL) {
     ## containing a quote can neither break the shell nor inject commands.
     opt_flag <- function(o) {
         v <- .wdlVar(o$name)
+        if (.optionalNoDefault(o)) {
+            val <- switch(
+                o$type,
+                integer = v,
+                boolean = sprintf("(if %s then \"true\" else \"false\")", v),
+                sprintf("\"'\" + %s + \"'\"", .wdlSubExpr(v)))
+            return(sprintf(
+                "    ~{if defined(%s) then \"--%s \" + %s else \"\"} \\",
+                v, o$name, val))
+        }
         if (o$type %in% c("integer", "boolean"))
             sprintf("    --%s ~{%s} \\", o$name, v)
         else
