@@ -34,6 +34,14 @@ a \code{meta.yml} describing the module, its inputs and its outputs, and a
 \code{README.md}. Check the result with \verb{nextflow module validate <dir>}.
 }
 \details{
+It also writes an \href{https://www.nf-test.com}{nf-test} file,
+\code{tests/main.nf.test}, with the files the job's tests reference staged
+in \verb{tests/data/}. Each test case in the specification becomes a test
+that runs the job in its container and compares the outputs the way
+the Galaxy tests do; a further \code{-stub} test checks the module's wiring
+without R or a container. Run them with
+\verb{nf-test test <dir>/tests/main.nf.test}.
+
 The module is named \verb{<namespace>/<job name>}. Its version, description
 and license come from the job specification.
 }
