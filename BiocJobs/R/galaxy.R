@@ -368,34 +368,37 @@ galaxyTool <- function(job, pkg_version = NULL, biocjobs_version = NULL,
 #' @export
 writeGalaxyTool <- function(doc, file, job = NULL) {
     xml2::write_xml(doc, file)
-    if (!is.null(job) && length(job$tests)) {
-        root <- .specPkgRoot(job)
-        base <- paste0(normalizePath(root %||% ".", winslash = "/"), "/")
-        dest <- file.path(dirname(file), "test-data")
-        for (tc in job$tests) {
-            files <- c(unlist(tc$inputs),
-                       unlist(lapply(tc$outputs, function(o)
-                           if (is.list(o)) o$file else NULL)))
-            for (f in as.character(files)) {
-                src <- if (!is.null(root)) file.path(root, f) else f
-                if (!file.exists(src)) {
-                    warning("test file not staged (not found): ", src)
-                    next
-                }
-                ## test-data/ is published with the tool, so it must hold
-                ## nothing from outside the package.
-                if (isTRUE(nzchar(Sys.readlink(src))) ||
-                    !startsWith(normalizePath(src, winslash = "/"), base)) {
-                    warning("test file not staged (symbolic link or outside ",
-                            "the package): ", src)
-                    next
-                }
-                if (!dir.exists(dest))
-                    dir.create(dest, recursive = TRUE)
-                file.copy(src, file.path(dest, basename(f)),
-                          overwrite = TRUE)
+    if (!is.null(job))
+        .stageTestFiles(job, file.path(dirname(file), "test-data"))
+    invisible(file)
+}
+
+## Copy the files a job's tests reference into `dest`, flat, by basename.
+## Galaxy's test-data/ and the Nextflow module's tests/data/ both use this.
+.stageTestFiles <- function(job, dest) {
+    root <- .specPkgRoot(job)
+    base <- paste0(normalizePath(root %||% ".", winslash = "/"), "/")
+    for (tc in job$tests) {
+        files <- c(unlist(tc$inputs),
+                   unlist(lapply(tc$outputs, function(o)
+                       if (is.list(o)) o$file else NULL)))
+        for (f in as.character(files)) {
+            src <- if (!is.null(root)) file.path(root, f) else f
+            if (!file.exists(src)) {
+                warning("test file not staged (not found): ", src)
+                next
             }
+            ## The staged files are published with the wrapper, so they
+            ## must hold nothing from outside the package.
+            if (isTRUE(nzchar(Sys.readlink(src))) ||
+                !startsWith(normalizePath(src, winslash = "/"), base)) {
+                warning("test file not staged (symbolic link or outside ",
+                        "the package): ", src)
+                next
+            }
+            if (!dir.exists(dest))
+                dir.create(dest, recursive = TRUE)
+            file.copy(src, file.path(dest, basename(f)), overwrite = TRUE)
         }
     }
-    invisible(file)
 }

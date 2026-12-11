@@ -57,7 +57,7 @@ Regenerate from the repository root, with BiocJobs installed:
 Rscript -e 'BiocJobs::biocjobsCLI()' validate examples/DESeq2
 Rscript -e 'BiocJobs::biocjobsCLI()' tes      examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2-differential-expression.tes.json
 Rscript -e 'BiocJobs::biocjobsCLI()' galaxy   examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2_differential_expression.xml
-Rscript -e 'BiocJobs::biocjobsCLI()' nextflow examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2_differential_expression.nf
+Rscript -e 'BiocJobs::biocjobsCLI()' nextflow examples/DESeq2 deseq2-differential-expression --dir examples/DESeq2/generated/modules/biocjobs/deseq2-differential-expression
 Rscript -e 'BiocJobs::biocjobsCLI()' wdl      examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2_differential_expression.wdl
 Rscript -e 'BiocJobs::biocjobsCLI()' htcondor examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2-differential-expression.sub
 Rscript -e 'BiocJobs::biocjobsCLI()' kubernetes examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2-differential-expression.k8s.yaml
@@ -88,8 +88,10 @@ paths change):
   against the schema of the system that consumes it: the Galaxy tool XSD
   (`xmllint --schema`), the GA4GH TES 1.1 `tesTask` schema
   (`.github/scripts/validate-tes-task.py`, which also checks the
-  create-task rules), `miniwdl check`, `nextflow lint`, and
-  `kubeconform -strict` against the Kubernetes 1.34 schemas.
+  create-task rules), `miniwdl check`, `nextflow lint` and `nextflow module validate`, and
+  `kubeconform -strict` against the Kubernetes 1.34 schemas. A second
+  job runs the Nextflow module's nf-test tests: the stub test, then the
+  real tests in the job's container.
 - **action**: runs `biocjobs-action` on the toy package three ways (custom
   Dockerfile, default Dockerfile, declared container) and checks the
   generated files; planemo lints and tests the Galaxy tool.

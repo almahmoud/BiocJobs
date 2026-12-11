@@ -1,0 +1,3 @@
+Dec-11 13:38:22.970 [main] INFO  com.askimed.nf.test.App - nf-test 0.9.5
+Dec-11 13:38:22.978 [main] INFO  com.askimed.nf.test.App - Arguments: [version]
+Dec-11 13:38:23.494 [main] INFO  com.askimed.nf.test.App - Nextflow Version: 26.10.6

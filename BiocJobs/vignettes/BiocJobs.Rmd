@@ -319,7 +319,7 @@ Rscript -e 'BiocJobs::biocjobsCLI()' list     /path/to/pkg
 Rscript -e 'BiocJobs::biocjobsCLI()' run <pkg> my-analysis --counts c.tsv
 Rscript -e 'BiocJobs::biocjobsCLI()' galaxy   <pkg> my-analysis --out tool.xml
 Rscript -e 'BiocJobs::biocjobsCLI()' tes      <pkg> my-analysis --out task.json
-Rscript -e 'BiocJobs::biocjobsCLI()' nextflow <pkg> my-analysis --out module.nf
+Rscript -e 'BiocJobs::biocjobsCLI()' nextflow <pkg> my-analysis --dir my-analysis
 Rscript -e 'BiocJobs::biocjobsCLI()' wdl      <pkg> my-analysis --out task.wdl
 Rscript -e 'BiocJobs::biocjobsCLI()' manifest /path/to/pkg --out manifest.json
 ```
@@ -450,6 +450,16 @@ workflow {
 Pass `meta = FALSE` to `nextflowModule()` for pipelines that do not use meta
 maps; the module then takes plain `path` inputs and tags with the first
 input file's name.
+
+`writeNextflowModule()` writes the same process as a module directory, the
+layout the Nextflow module registry accepts: `main.nf`, `meta.yml` and
+`README.md`.
+
+```{r nextflow-dir}
+dir <- file.path(tempdir(), "modules", "biocjobs", "toy-normalize")
+writeNextflowModule(job, dir)
+list.files(dir)
+```
 
 ## WDL
 

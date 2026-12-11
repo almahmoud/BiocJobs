@@ -15,7 +15,7 @@ fields BiocJobs reads at generation time).
 | `generated/deseq2-differential-expression.tes.json` | GA4GH TES 1.1 task template | `biocjobsCLI tes` |
 | `generated/deseq2_differential_expression.xml` | Galaxy tool wrapper | `biocjobsCLI galaxy` |
 | `generated/test-data/` | test files staged beside the tool XML (planemo layout) | `biocjobsCLI galaxy` |
-| `generated/deseq2_differential_expression.nf` | Nextflow DSL2 module | `biocjobsCLI nextflow` |
+| `generated/modules/biocjobs/deseq2-differential-expression/` | Nextflow module directory (`main.nf`, `meta.yml`, `README.md`, nf-test tests) | `biocjobsCLI nextflow --dir` |
 | `generated/deseq2_differential_expression.wdl` | WDL 1.0 task | `biocjobsCLI wdl` |
 | `generated/deseq2-differential-expression.sub` | HTCondor submit file | `biocjobsCLI htcondor` |
 | `generated/deseq2-differential-expression.sh` | script the submit file runs | `biocjobsCLI htcondor` |
@@ -29,7 +29,7 @@ Regenerate everything (from the repository root, with BiocJobs installed):
 Rscript -e 'BiocJobs::biocjobsCLI()' validate examples/DESeq2
 Rscript -e 'BiocJobs::biocjobsCLI()' tes      examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2-differential-expression.tes.json
 Rscript -e 'BiocJobs::biocjobsCLI()' galaxy   examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2_differential_expression.xml
-Rscript -e 'BiocJobs::biocjobsCLI()' nextflow examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2_differential_expression.nf
+Rscript -e 'BiocJobs::biocjobsCLI()' nextflow examples/DESeq2 deseq2-differential-expression --dir examples/DESeq2/generated/modules/biocjobs/deseq2-differential-expression
 Rscript -e 'BiocJobs::biocjobsCLI()' wdl      examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2_differential_expression.wdl
 Rscript -e 'BiocJobs::biocjobsCLI()' htcondor examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2-differential-expression.sub
 Rscript -e 'BiocJobs::biocjobsCLI()' kubernetes examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2-differential-expression.k8s.yaml

@@ -358,7 +358,10 @@ tests:
 
 These become `<tests>` in the Galaxy wrapper, and the referenced files are
 staged into `test-data/` next to the generated XML, the layout
-`planemo test` expects. Keep test data tiny (the DESeq2 example simulates
+`planemo test` expects. The Nextflow module directory gets the same tests
+as [nf-test](https://www.nf-test.com) cases in `tests/main.nf.test`, with
+the files in `tests/data/`, plus a `-stub` test that runs without R or a
+container. Keep test data tiny (the DESeq2 example simulates
 600 genes × 6 samples with a fixed seed; the generator script is committed
 next to the data). Generate expected outputs by running the job once
 locally and copying the results; the test then pins today's behavior.
@@ -372,7 +375,7 @@ never hand-edit them.
 ```bash
 Rscript -e 'BiocJobs::biocjobsCLI()' galaxy   . my-analysis --out wrappers/my_analysis.xml
 Rscript -e 'BiocJobs::biocjobsCLI()' tes      . my-analysis --out wrappers/my-analysis.tes.json
-Rscript -e 'BiocJobs::biocjobsCLI()' nextflow . my-analysis --out wrappers/my_analysis.nf
+Rscript -e 'BiocJobs::biocjobsCLI()' nextflow . my-analysis --dir wrappers/modules/biocjobs/my-analysis
 Rscript -e 'BiocJobs::biocjobsCLI()' wdl      . my-analysis --out wrappers/my_analysis.wdl
 Rscript -e 'BiocJobs::biocjobsCLI()' htcondor . my-analysis --out wrappers/my-analysis.sub
 Rscript -e 'BiocJobs::biocjobsCLI()' kubernetes . my-analysis --out wrappers/my-analysis.k8s.yaml
@@ -427,6 +430,24 @@ workflow {
 Pipelines that do not use meta maps can opt out with
 `nextflowModule(job, meta = FALSE)`, which emits plain `path` inputs and
 tags with the first input file's name instead.
+
+`nextflow --dir DIR` (or `writeNextflowModule()`) writes the module in the
+layout `nextflow module create` produces: `main.nf`, a `meta.yml` that
+describes the module and its inputs and outputs, and a `README.md`. The
+module is named `biocjobs/<job name>`; its version, description and license
+come from the specification. That directory passes
+`nextflow module validate`, can be published to the Nextflow module
+registry with `nextflow module publish`, and a pipeline can then install it
+with `nextflow module install biocjobs/<job name>`.
+
+The directory also holds `tests/main.nf.test`, generated from the
+specification's `tests:` (section 8). Run the tests in the job's container
+with Docker enabled in your Nextflow configuration:
+
+```bash
+nf-test test --tag stub modules/biocjobs/my-analysis/tests/main.nf.test
+nf-test test modules/biocjobs/my-analysis/tests/main.nf.test
+```
 
 Two things to know about the generated module: process inputs are
 **positional** (Nextflow has no named process-input syntax), so the calling
@@ -620,7 +641,8 @@ report is attached to the run.
 - [ ] Artifacts regenerated (`galaxy`, `tes`, `nextflow`, `wdl`, `htcondor`,
       `kubernetes`, `manifest`)
 - [ ] Generated Galaxy XML passes `planemo lint`, WDL passes
-      `miniwdl check`, Nextflow module passes `nextflow lint`
+      `miniwdl check`, Nextflow module passes `nextflow lint` and
+      `nextflow module validate`
 - [ ] `DESCRIPTION` has `Suggests: BiocJobs`
 - [ ] Test data is small, deterministic (fixed seed), and its generator
       script is committed
