@@ -86,8 +86,8 @@ inputs:
       How to build the image: "docker" builds the Dockerfile on the runner;
       "seqera-containers" has Seqera Containers build it from bioconda
       packages, scan it for vulnerabilities and store it in its public
-      registry. Seqera Containers installs the package version released on
-      bioconda, not the checked-out source.
+      registry. Seqera Containers installs the bioconda release matching
+      the DESCRIPTION version, not the checked-out source.
     default: docker
   conda-packages:
     description: >-
@@ -271,7 +271,10 @@ runs:
         echo "$WAVE_SHA256  $RUNNER_TEMP/wave" | sha256sum -c -
         chmod 0755 "$RUNNER_TEMP/wave"
         pkg=$(sed -n 's/^Package:[[:space:]]*//p' "$PACKAGE_DIR/DESCRIPTION")
-        packages=("bioconductor-${pkg,,}" bioconductor-biocjobs)
+        version=$(sed -n 's/^Version:[[:space:]]*//p' "$PACKAGE_DIR/DESCRIPTION")
+        # Pinned to DESCRIPTION, so the image holds the version the wrappers
+        # describe; a version bioconda lacks fails the build by name.
+        packages=("bioconductor-${pkg,,}=$version" bioconductor-biocjobs)
         # shellcheck disable=SC2206 # packages are space-separated
         packages+=($CONDA_PACKAGES)
         args=()
