@@ -122,6 +122,42 @@ test_that("a parameter named meta does not collide with the meta map", {
     expect_match(text, "--meta ", fixed = TRUE)     # flag stays literal
 })
 
+test_that("writeNextflowModule writes the registry module layout", {
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    writeNextflowModule(toy_job(), dir, image = "x/y:1")
+    expect_setequal(list.files(dir), c("main.nf", "meta.yml", "README.md"))
+    expect_identical(paste(readLines(file.path(dir, "main.nf")),
+                           collapse = "\n"),
+                     nextflowModule(toy_job(), image = "x/y:1"))
+    meta <- yaml::read_yaml(file.path(dir, "meta.yml"))
+    expect_identical(meta$name, "biocjobs/toy-normalize")
+    expect_identical(meta$version, "1.0.0")
+    expect_identical(meta$license, "MIT")
+    ## The file inputs form one meta-led tuple; each option follows it.
+    expect_identical(vapply(meta$input[[1L]], `[[`, "", "name"),
+                     c("meta", "matrix"))
+    expect_identical(vapply(meta$input[-1L], `[[`, "", "name"),
+                     c("method", "center", "pseudocount"))
+    expect_identical(vapply(meta$input[-1L], `[[`, "", "type"),
+                     c("string", "boolean", "float"))
+    expect_identical(unlist(meta$input[[2L]]$enum),
+                     c("log2", "zscore", "none"))
+    expect_identical(meta$output[[1L]][[2L]]$pattern, "normalized.tsv")
+    readme <- readLines(file.path(dir, "README.md"))
+    expect_true(any(grepl("include { TOY_NORMALIZE } from",
+                          readme, fixed = TRUE)))
+})
+
+test_that("writeNextflowModule follows meta = FALSE and the namespace", {
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    writeNextflowModule(toy_job(), dir, image = "x/y:1", meta = FALSE,
+                        namespace = "mylab")
+    meta <- yaml::read_yaml(file.path(dir, "meta.yml"))
+    expect_identical(meta$name, "mylab/toy-normalize")
+    expect_identical(meta$input[[1L]]$name, "matrix")
+    expect_identical(meta$output[[1L]]$name, "normalized")
+})
+
 ## ---- HTCondor ----
 
 test_that("htcondorSubmit renders a submit description", {

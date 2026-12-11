@@ -9,6 +9,7 @@
 #                keeps the container its YAML declares.
 #   IMAGE        run R inside this image; empty uses the host Rscript
 #   PINNED       image reference written into the wrappers via --image
+#   MODULE_NAMESPACE  Nextflow module registry namespace (default: biocjobs)
 set -euo pipefail
 
 pkg_host=$(cd "${PACKAGE_DIR:-.}" && pwd)
@@ -99,11 +100,10 @@ for i in "${!names[@]}"; do
         use "${IMAGE:-}"
         [ -z "${PINNED:-}" ] || flags=(--image "$PINNED")
     fi
-    for target in galaxy tes nextflow wdl htcondor kubernetes; do
+    for target in galaxy tes wdl htcondor kubernetes; do
         case $target in
             galaxy)     ext=xml ;;
             tes)        ext=tes.json ;;
-            nextflow)   ext=nf ;;
             wdl)        ext=wdl ;;
             htcondor)   ext=sub ;;
             kubernetes) ext=k8s.yaml ;;
@@ -111,6 +111,10 @@ for i in "${!names[@]}"; do
         cli "$target" "$pkg" "$job" --out "$out/$job/$job.$ext" \
             ${flags[@]+"${flags[@]}"}
     done
+    # A module directory (main.nf, meta.yml, README.md), as the Nextflow
+    # module registry expects.
+    cli nextflow "$pkg" "$job" --dir "$out/$job/nextflow" \
+        --namespace "${MODULE_NAMESPACE:-biocjobs}" ${flags[@]+"${flags[@]}"}
     echo "::endgroup::"
 done
 

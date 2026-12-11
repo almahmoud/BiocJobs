@@ -40,13 +40,18 @@ example.
 2. Runs `BiocJobs::biocjobsCLI()` inside the image: `validate` once, then
    `galaxy`, `tes`, `nextflow`, `wdl`, `htcondor` and `kubernetes` for
    every declared job, then `manifest` for the package. Wrappers name the
-   built image by digest when it was pushed.
+   built image by digest when it was pushed. The Nextflow module is a
+   directory, `<job>/nextflow/`, ready for the Nextflow module registry.
 3. Uploads the wrappers as an artifact.
 4. Runs `planemo lint` on each Galaxy tool, then one `planemo test --docker`
    over the tools that declare tests. The images are already on the runner,
    so tests run for pull requests too.
 5. Uploads planemo's HTML report unzipped, so it opens in the browser from
    the run page. The run summary lists each tool's lint and test result.
+6. Checks each Nextflow module with `nextflow module validate` and
+   `nextflow module publish -dry-run`, and publishes it to the
+   [Nextflow module registry](https://registry.nextflow.io) when
+   `publish-modules` is true.
 
 ## Inputs
 
@@ -70,6 +75,9 @@ example.
 | `planemo-version` | `0.75.47` | planemo release |
 | `galaxy-branch` | `release_26.1` | Galaxy branch planemo tests against |
 | `python-version` | `3.11` | Python for planemo and Galaxy |
+| `module-namespace` | `biocjobs` | Nextflow module registry namespace |
+| `publish-modules` | `false` | publish the Nextflow modules; skipped for pull requests |
+| `registry-token` | empty | Nextflow module registry token, from a secret |
 
 ## Outputs
 
@@ -77,6 +85,24 @@ example.
 |---|---|
 | `image` | image built here, as written into the wrappers; empty when every job declares its container |
 | `wrappers` | directory holding the generated wrappers |
+
+## Publishing Nextflow modules
+
+Publishing needs a namespace in the Nextflow module registry and an access
+token for it. Claim the namespace and create the token at
+<https://registry.nextflow.io> (the registry's administrators approve a
+namespace once), store the token as a repository secret, and publish from
+tags so each module version goes up once:
+
+```yaml
+      - uses: almahmoud/BiocJobs/biocjobs-action@main
+        with:
+          publish-modules: ${{ github.ref_type == 'tag' }}
+          registry-token: ${{ secrets.NXF_REGISTRY_TOKEN }}
+```
+
+The published modules name the image by digest. Make the image public, or
+pipelines that install the module cannot pull it.
 
 ## Notes
 
