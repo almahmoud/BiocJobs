@@ -267,7 +267,7 @@ nextflowModule <- function(job, image = NULL, file = NULL,
         description = .oneline(job$description %||% job$title %||% job$name),
         keywords = list("bioconductor", tolower(job$package)),
         license = job$license %||% "MIT",
-        tools = list(stats::setNames(list(tool), job$package)),
+        tools = list(structure(list(tool), names = job$package)),
         input = c(if (meta) list(c(list(meta_param), files_in))
                   else files_in,
                   options),
