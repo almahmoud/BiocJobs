@@ -650,6 +650,12 @@ controls where a job runs on every target.
 
 Galaxy tools declare only the container, not Bioconda package requirements.
 
+Once your package and BiocJobs are on bioconda, you can skip the
+Dockerfile: [Seqera Containers](https://seqera.io/containers/) builds an
+image from bioconda packages, scans it for known vulnerabilities and serves
+it from a public registry under a tag derived from its contents. The
+BiocJobs action does this with `container-builder: seqera-containers`.
+
 ## 14. Troubleshooting
 
 | Symptom | Cause / fix |

@@ -70,6 +70,8 @@ example.
 | `planemo-version` | `0.75.47` | planemo release |
 | `galaxy-branch` | `release_26.1` | Galaxy branch planemo tests against |
 | `python-version` | `3.11` | Python for planemo and Galaxy |
+| `container-builder` | `docker` | `docker` builds the Dockerfile; `seqera-containers` builds from bioconda packages |
+| `conda-packages` | empty | extra conda packages for `seqera-containers`, e.g. the jobs' `depends` |
 
 ## Outputs
 
@@ -77,6 +79,30 @@ example.
 |---|---|
 | `image` | image built here, as written into the wrappers; empty when every job declares its container |
 | `wrappers` | directory holding the generated wrappers |
+
+## Building with Seqera Containers
+
+With `container-builder: seqera-containers` the action skips the Dockerfile
+and asks [Seqera Containers](https://seqera.io/containers/) for an image
+holding `bioconductor-<package>` at the DESCRIPTION version,
+`bioconductor-biocjobs` and any `conda-packages`:
+
+```yaml
+      - uses: almahmoud/BiocJobs/biocjobs-action@main
+        with:
+          container-builder: seqera-containers
+          conda-packages: bioconductor-apeglm r-ashr
+```
+
+Seqera builds the image, scans it for known vulnerabilities and stores it
+at `community.wave.seqera.io` under a tag derived from its contents. The
+action needs no registry credentials and pushes nothing to GHCR. The image
+holds the bioconda release of the package, not the checked-out source, so
+the DESCRIPTION version has to be on bioconda. That suits release branches
+and tags; keep the Docker builder for devel.
+
+BiocJobs is not on bioconda yet. Until it is, this builder fails with
+`bioconductor-biocjobs does not exist`.
 
 ## Notes
 
