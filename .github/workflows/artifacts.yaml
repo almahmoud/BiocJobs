@@ -86,7 +86,7 @@ jobs:
           Rscript -e 'BiocJobs::biocjobsCLI()' galaxy   "$EXAMPLE" "$JOB" \
               --out "$EXAMPLE/generated/deseq2_differential_expression.xml"
           Rscript -e 'BiocJobs::biocjobsCLI()' nextflow "$EXAMPLE" "$JOB" \
-              --out "$EXAMPLE/generated/deseq2_differential_expression.nf"
+              --dir "$EXAMPLE/generated/modules/biocjobs/$JOB"
           Rscript -e 'BiocJobs::biocjobsCLI()' wdl      "$EXAMPLE" "$JOB" \
               --out "$EXAMPLE/generated/deseq2_differential_expression.wdl"
           Rscript -e 'BiocJobs::biocjobsCLI()' htcondor "$EXAMPLE" "$JOB" \
@@ -115,9 +115,12 @@ jobs:
           /opt/validators/bin/miniwdl check \
               "$EXAMPLE/generated/deseq2_differential_expression.wdl"
 
-      - name: Validate the Nextflow module with nextflow lint
+      - name: Validate the Nextflow module with nextflow lint and module validate
+        # module validate checks the directory layout and meta.yml against
+        # the schema the Nextflow module registry enforces on publish.
         run: |
-          nextflow lint "$EXAMPLE/generated/deseq2_differential_expression.nf"
+          nextflow lint "$EXAMPLE/generated/modules/biocjobs/$JOB/main.nf"
+          nextflow module validate "$EXAMPLE/generated/modules/biocjobs/$JOB"
 
       - name: Validate the Kubernetes Job with kubeconform
         run: |

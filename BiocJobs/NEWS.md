@@ -16,6 +16,11 @@
   submit files (`htcondorSubmit()`) and Kubernetes `batch/v1` Jobs
   (`kubernetesJob()`, `writeKubernetesJob()`), plus a per-package job
   manifest (`jobManifest()`) for registry aggregation.
+* `writeNextflowModule()` and `biocjobsCLI() nextflow --dir` write a
+  Nextflow module directory (`main.nf`, `meta.yml`, `README.md`) in the
+  layout `nextflow module create` produces, which passes
+  `nextflow module validate` and can be published to the Nextflow module
+  registry.
 * Nextflow modules stage each input file as `<input option>.<format>`
   (via `name:`) instead of reusing its original file name.
 * `jobSkeleton()` scaffolds a new job declaration from a template.

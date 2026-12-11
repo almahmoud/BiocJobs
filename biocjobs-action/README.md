@@ -40,7 +40,8 @@ example.
 2. Runs `BiocJobs::biocjobsCLI()` inside the image: `validate` once, then
    `galaxy`, `tes`, `nextflow`, `wdl`, `htcondor` and `kubernetes` for
    every declared job, then `manifest` for the package. Wrappers name the
-   built image by digest when it was pushed.
+   built image by digest when it was pushed. The Nextflow module is a
+   directory, `<job>/nextflow/`, ready for the Nextflow module registry.
 3. Uploads the wrappers as an artifact.
 4. Runs `planemo lint` on each Galaxy tool, then one `planemo test --docker`
    over the tools that declare tests. The images are already on the runner,
