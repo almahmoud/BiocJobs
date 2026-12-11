@@ -147,3 +147,44 @@ jobs:
               echo "$untracked"
               exit 1
           fi
+
+  nf-test:
+    name: Run the Nextflow module's nf-test tests
+    # A separate job on the runner itself: the tests start the job's
+    # container with Docker, which the Bioconductor job container lacks.
+    runs-on: ubuntu-latest
+    env:
+      NFTEST_VERSION: "0.9.5"
+      NFTEST_SHA256: b7679eb90cdc9642bfa89e9634db02ce6e699de53ad35ef0e2f4847634fc1641
+      MODULE: examples/DESeq2/generated/modules/biocjobs/deseq2-differential-expression
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Nextflow and nf-test
+        run: |
+          sudo curl -fsSL -o /usr/local/bin/nextflow \
+              "https://github.com/nextflow-io/nextflow/releases/download/v$NEXTFLOW_VERSION/nextflow"
+          echo "$NEXTFLOW_SHA256  /usr/local/bin/nextflow" | sha256sum -c -
+          sudo chmod 0755 /usr/local/bin/nextflow
+          curl -fsSL -o /tmp/nf-test.tar.gz \
+              "https://github.com/askimed/nf-test/releases/download/v$NFTEST_VERSION/nf-test-$NFTEST_VERSION.tar.gz"
+          echo "$NFTEST_SHA256  /tmp/nf-test.tar.gz" | sha256sum -c -
+          sudo mkdir -p /opt/nf-test
+          sudo tar -xzf /tmp/nf-test.tar.gz -C /opt/nf-test
+          sudo ln -s /opt/nf-test/nf-test /usr/local/bin/nf-test
+          nf-test version
+
+      - name: Run the stub test, then the tests in the job's container
+        # The generated tests are plain nf-test files; Docker is the only
+        # configuration they need from the caller.
+        run: |
+          echo 'docker.enabled = true' > nextflow.config
+          printf 'config {\n    configFile "nextflow.config"\n}\n' > nf-test.config
+          nf-test test --tag stub "$MODULE/tests/main.nf.test"
+          nf-test test "$MODULE/tests/main.nf.test"

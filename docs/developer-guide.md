@@ -358,7 +358,10 @@ tests:
 
 These become `<tests>` in the Galaxy wrapper, and the referenced files are
 staged into `test-data/` next to the generated XML, the layout
-`planemo test` expects. Keep test data tiny (the DESeq2 example simulates
+`planemo test` expects. The Nextflow module directory gets the same tests
+as [nf-test](https://www.nf-test.com) cases in `tests/main.nf.test`, with
+the files in `tests/data/`, plus a `-stub` test that runs without R or a
+container. Keep test data tiny (the DESeq2 example simulates
 600 genes × 6 samples with a fixed seed; the generator script is committed
 next to the data). Generate expected outputs by running the job once
 locally and copying the results; the test then pins today's behavior.
@@ -436,6 +439,15 @@ come from the specification. That directory passes
 `nextflow module validate`, can be published to the Nextflow module
 registry with `nextflow module publish`, and a pipeline can then install it
 with `nextflow module install biocjobs/<job name>`.
+
+The directory also holds `tests/main.nf.test`, generated from the
+specification's `tests:` (section 8). Run the tests in the job's container
+with Docker enabled in your Nextflow configuration:
+
+```bash
+nf-test test --tag stub modules/biocjobs/my-analysis/tests/main.nf.test
+nf-test test modules/biocjobs/my-analysis/tests/main.nf.test
+```
 
 Two things to know about the generated module: process inputs are
 **positional** (Nextflow has no named process-input syntax), so the calling

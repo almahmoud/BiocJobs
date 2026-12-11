@@ -333,6 +333,14 @@ nextflowModule <- function(job, image = NULL, file = NULL,
 #' a `meta.yml` describing the module, its inputs and its outputs, and a
 #' `README.md`. Check the result with `nextflow module validate <dir>`.
 #'
+#' It also writes an [nf-test](https://www.nf-test.com) file,
+#' `tests/main.nf.test`, with the files the job's tests reference staged
+#' in `tests/data/`. Each test case in the specification becomes a test
+#' that runs the job in its container and compares the outputs the way
+#' the Galaxy tests do; a further `-stub` test checks the module's wiring
+#' without R or a container. Run them with
+#' `nf-test test <dir>/tests/main.nf.test`.
+#'
 #' The module is named `<namespace>/<job name>`. Its version, description
 #' and license come from the job specification.
 #'
@@ -367,5 +375,131 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
         file = file.path(dir, "meta.yml"), sep = "")
     writeLines(.nextflowReadme(job, namespace, image, meta),
                file.path(dir, "README.md"))
+    tests <- file.path(dir, "tests")
+    dir.create(tests, showWarnings = FALSE)
+    writeLines(.nextflowTest(job, meta), file.path(tests, "main.nf.test"))
+    .stageTestFiles(job, file.path(tests, "data"))
     invisible(dir)
+}
+
+## A value as a Groovy single-quoted string literal, written inside the
+## triple-quoted `process { """...""" }` block of an nf-test file. That
+## block is itself a Groovy string, so its backslashes and `$` are escaped
+## once more on top of the literal's own escaping.
+.nfTestLiteral <- function(value) {
+    lit <- gsub("'", "\\'", gsub("\\", "\\\\", as.character(value),
+                                 fixed = TRUE), fixed = TRUE)
+    lit <- gsub("$", "\\$", gsub("\\", "\\\\", lit, fixed = TRUE),
+                fixed = TRUE)
+    paste0("'", lit, "'")
+}
+
+## Groovy source for an option value passed to the process: booleans and
+## numbers as literals, everything else as a string.
+.nfTestValue <- function(value, option) {
+    if (is.logical(value))
+        return(tolower(as.character(value)))
+    if (option$type %in% c("integer", "float"))
+        return(as.character(value))
+    .nfTestLiteral(value)
+}
+
+## Assertions on one output of a test case, mirroring the Galaxy
+## comparisons: sim_size (size within `delta` bytes, Galaxy's default
+## 10000), diff (identical content), has_text, or a non-empty file.
+.nfTestOutputAsserts <- function(e, spec, meta) {
+    out <- sprintf("process.out.%s[0]%s", e$name, if (meta) "[1]" else "")
+    got <- sprintf("new File(%s)", out)
+    expected <- if (!is.null(spec$file))
+        sprintf("new File(\"${moduleTestDir}/data/%s\")",
+                basename(spec$file))
+    compare <- spec$compare %||% "sim_size"
+    if (is.null(expected)) {
+        if (!is.null(spec$has_text))
+            sprintf("assert %s.text.contains(%s)", got,
+                    .nfTestLiteral(spec$has_text))
+        else sprintf("assert %s.length() > 0", got)
+    } else if (identical(compare, "diff")) {
+        sprintf("assert %s.text == %s.text", got, expected)
+    } else {
+        ## Other Galaxy comparisons have no direct equivalent; fall back to
+        ## the size check, which the expected file still supports.
+        sprintf("assert Math.abs(%s.length() - %s.length()) <= %s",
+                got, expected, as.character(spec$delta %||% 10000))
+    }
+}
+
+## The `process { """...""" }` input lines for a test case. With `tc` NULL
+## (a stub test for a job that declares no tests) the test file itself
+## stands in for every input: the stub block never reads them, but
+## Nextflow needs a file that exists to stage.
+.nfTestInputs <- function(job, tc, meta) {
+    file_for <- function(e) {
+        v <- tc$inputs[[e$name]]
+        if (is.null(v))
+            "file(\"${moduleTestDir}/main.nf.test\")"
+        else sprintf("file(\"${moduleTestDir}/data/%s\")", basename(v))
+    }
+    files <- vapply(job$inputs, file_for, "")
+    first <- if (meta)
+        sprintf("[ [id: 'test'], %s ]", paste(files, collapse = ", "))
+    else files
+    opts <- vapply(job$options, function(o) {
+        v <- tc$options[[o$name]] %||% o$default
+        ## A required option with no value: any string satisfies the stub.
+        if (is.null(v)) .nfTestLiteral(o$name) else .nfTestValue(v, o)
+    }, "")
+    args <- c(first, opts)
+    sprintf("input[%d] = %s", seq_along(args) - 1L, args)
+}
+
+## An nf-test file for a module: one test per spec test case, run in the
+## job's container, plus a stub test that needs neither R nor a container.
+.nextflowTest <- function(job, meta) {
+    proc <- .nextflowProcessName(job)
+    block <- function(name, inputs, asserts, stub = FALSE) {
+        c(sprintf("    test(%s) {", .nfTestLiteral(name)),
+          if (stub) c("", "        tag \"stub\"", "        options \"-stub\""),
+          "",
+          "        when {",
+          "            process {",
+          "                \"\"\"",
+          paste0("                ", inputs),
+          "                \"\"\"",
+          "            }",
+          "        }",
+          "",
+          "        then {",
+          "            assert process.success",
+          paste0("            ", asserts),
+          "        }",
+          "    }")
+    }
+    cases <- lapply(seq_along(job$tests), function(i) {
+        tc <- job$tests[[i]]
+        asserts <- unlist(lapply(job$outputs, function(e)
+            .nfTestOutputAsserts(e, tc$outputs[[e$name]] %||% list(),
+                                 meta)))
+        block(sprintf("%s - test %d", job$name, i),
+              .nfTestInputs(job, tc, meta), asserts)
+    })
+    stub_asserts <- vapply(job$outputs, function(e)
+        sprintf("assert process.out.%s.size() == 1", e$name), "")
+    stub_inputs <- .nfTestInputs(job, if (length(job$tests)) job$tests[[1L]],
+                                 meta)
+    paste(c(
+        sprintf("// Generated by BiocJobs %s from the '%s' job. Do not edit.",
+                .biocjobsVersion(), job$name),
+        "",
+        "nextflow_process {",
+        "",
+        sprintf("    name \"Test %s\"", proc),
+        "    script \"../main.nf\"",
+        sprintf("    process \"%s\"", proc),
+        "",
+        unlist(lapply(cases, function(x) c(x, ""))),
+        block(sprintf("%s - stub", job$name), stub_inputs, stub_asserts,
+              stub = TRUE),
+        "}"
+    ), collapse = "\n")
 }

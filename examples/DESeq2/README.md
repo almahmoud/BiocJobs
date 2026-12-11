@@ -15,7 +15,7 @@ fields BiocJobs reads at generation time).
 | `generated/deseq2-differential-expression.tes.json` | GA4GH TES 1.1 task template | `biocjobsCLI tes` |
 | `generated/deseq2_differential_expression.xml` | Galaxy tool wrapper | `biocjobsCLI galaxy` |
 | `generated/test-data/` | test files staged beside the tool XML (planemo layout) | `biocjobsCLI galaxy` |
-| `generated/modules/biocjobs/deseq2-differential-expression/` | Nextflow module directory (`main.nf`, `meta.yml`, `README.md`) | `biocjobsCLI nextflow --dir` |
+| `generated/modules/biocjobs/deseq2-differential-expression/` | Nextflow module directory (`main.nf`, `meta.yml`, `README.md`, nf-test tests) | `biocjobsCLI nextflow --dir` |
 | `generated/deseq2_differential_expression.wdl` | WDL 1.0 task | `biocjobsCLI wdl` |
 | `generated/deseq2-differential-expression.sub` | HTCondor submit file | `biocjobsCLI htcondor` |
 | `generated/deseq2-differential-expression.sh` | script the submit file runs | `biocjobsCLI htcondor` |
