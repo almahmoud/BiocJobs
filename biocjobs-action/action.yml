@@ -81,6 +81,22 @@ inputs:
   python-version:
     description: Python version for planemo and Galaxy.
     default: "3.11"
+  module-namespace:
+    description: >-
+      Namespace the Nextflow modules are named under in the Nextflow module
+      registry, as <namespace>/<job name>.
+    default: biocjobs
+  publish-modules:
+    description: >-
+      Publish the Nextflow modules to the Nextflow module registry. Skipped
+      for pull requests. Every run checks them with a dry run either way.
+    default: "false"
+  registry-token:
+    description: >-
+      Nextflow module registry access token with publish rights on
+      module-namespace. Required when publish-modules is true; pass it
+      from a secret.
+    default: ""
 
 outputs:
   image:
@@ -235,6 +251,7 @@ runs:
         JOBS_FILE: ${{ steps.plan.outputs.jobs-file }}
         OUT_DIR: ${{ runner.temp }}/biocjobs-wrappers
         ARTIFACT: ${{ inputs.artifact-name }}
+        MODULE_NAMESPACE: ${{ inputs.module-namespace }}
       run: |
         "${{ github.action_path }}/scripts/generate.sh"
         echo "dir=$OUT_DIR" >> "$GITHUB_OUTPUT"
@@ -285,3 +302,44 @@ runs:
         path: ${{ steps.planemo.outputs.report }}
         archive: false
         retention-days: 30
+
+    - name: Set up Java for Nextflow
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    - name: Install Nextflow
+      shell: bash
+      env:
+        # Pinned so a Nextflow release cannot change what gets published.
+        NEXTFLOW_VERSION: "26.04.6"
+        NEXTFLOW_SHA256: 61a755edbed743cfbb568f3a6c67af68481a2f6a4d6dffcc4295e51318968281
+      run: |
+        set -euo pipefail
+        sudo curl -fsSL -o /usr/local/bin/nextflow \
+          "https://github.com/nextflow-io/nextflow/releases/download/v$NEXTFLOW_VERSION/nextflow"
+        echo "$NEXTFLOW_SHA256  /usr/local/bin/nextflow" | sha256sum -c -
+        sudo chmod 0755 /usr/local/bin/nextflow
+        nextflow -version
+
+    - name: Check the Nextflow modules and publish them when asked
+      shell: bash
+      env:
+        WRAPPERS_DIR: ${{ steps.generate.outputs.dir }}
+        PUBLISH: ${{ inputs.publish-modules == 'true' && github.event_name != 'pull_request' }}
+        NXF_REGISTRY_TOKEN: ${{ inputs.registry-token }}
+      run: |
+        set -euo pipefail
+        if [ "$PUBLISH" = "true" ] && [ -z "$NXF_REGISTRY_TOKEN" ]; then
+          echo "::error::publish-modules is true but registry-token is empty."
+          exit 1
+        fi
+        for dir in "$WRAPPERS_DIR"/*/nextflow; do
+          nextflow module validate "$dir"
+          if [ "$PUBLISH" = "true" ]; then
+            nextflow module publish "$dir"
+          else
+            nextflow module publish -dry-run "$dir"
+          fi
+        done

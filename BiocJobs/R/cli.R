@@ -18,9 +18,10 @@ commands:
   tes      <pkg> <job> [--out FILE] [--image REF]
                                        generate a TES task template (JSON)
   galaxy   <pkg> <job> [--out FILE]    generate a Galaxy tool wrapper (XML)
-  nextflow <pkg> <job> [--out FILE | --dir DIR]
+  nextflow <pkg> <job> [--out FILE | --dir DIR [--namespace NS]]
                                        generate a Nextflow DSL2 module; --dir
                                        writes a registry module directory
+                                       named NS/<job> (default biocjobs)
   wdl      <pkg> <job> [--out FILE]    generate a WDL task
   htcondor <pkg> <job> [--out FILE]    generate an HTCondor submit file
   kubernetes <pkg> <job> [--out FILE] [--image REF] [--claim PVC]
@@ -149,7 +150,7 @@ biocjobsCLI <- function(args = commandArgs(trailingOnly = TRUE)) {
             nf <- identical(command, "nextflow")
             unknown <- setdiff(names(opts),
                                c("out", "image", if (kube) "claim",
-                                 if (nf) "dir"))
+                                 if (nf) c("dir", "namespace")))
             if (length(unknown))
                 stop("'", command, "' does not accept ",
                      paste0("--", unknown, collapse = ", "),
@@ -183,7 +184,9 @@ biocjobsCLI <- function(args = commandArgs(trailingOnly = TRUE)) {
                 if (is.null(opts$out)) writeLines(text)
                 else message("wrote ", opts$out)
             } else if (nf && !is.null(opts$dir)) {
-                writeNextflowModule(job, opts$dir, image = image)
+                writeNextflowModule(job, opts$dir, image = image,
+                                    namespace = opts$namespace %||%
+                                        "biocjobs")
                 message("wrote ", opts$dir)
             } else {
                 generate <- if (nf)

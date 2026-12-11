@@ -9,6 +9,7 @@
 #                keeps the container its YAML declares.
 #   IMAGE        run R inside this image; empty uses the host Rscript
 #   PINNED       image reference written into the wrappers via --image
+#   MODULE_NAMESPACE  Nextflow module registry namespace (default: biocjobs)
 set -euo pipefail
 
 pkg_host=$(cd "${PACKAGE_DIR:-.}" && pwd)
@@ -113,7 +114,7 @@ for i in "${!names[@]}"; do
     # A module directory (main.nf, meta.yml, README.md), as the Nextflow
     # module registry expects.
     cli nextflow "$pkg" "$job" --dir "$out/$job/nextflow" \
-        ${flags[@]+"${flags[@]}"}
+        --namespace "${MODULE_NAMESPACE:-biocjobs}" ${flags[@]+"${flags[@]}"}
     echo "::endgroup::"
 done
 
