@@ -39,7 +39,9 @@ example.
    pushes publishes it to the registry.
 2. Runs `BiocJobs::biocjobsCLI()` inside the image: `validate` once, then
    `galaxy`, `tes`, `nextflow`, `wdl`, `htcondor` and `kubernetes` for
-   every declared job, then `manifest` for the package. Wrappers name the
+   every declared job, then `manifest` for the package. The Nextflow module
+   is a directory, `<job>/nextflow/`, ready for the Nextflow module
+   registry. Wrappers name the
    built image by digest when it was pushed.
 3. Uploads the wrappers as an artifact.
 4. Runs `planemo lint` on each Galaxy tool, then one `planemo test --docker`
