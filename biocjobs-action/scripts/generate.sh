@@ -112,10 +112,16 @@ for i in "${!names[@]}"; do
     done
     # A module directory (main.nf, meta.yml, README.md), as the Nextflow
     # module registry expects. The registry is stricter than the job spec
-    # (version, name, DOI), so a refused module must not stop the others.
-    if ! cli nextflow "$pkg" "$job" --dir "$out/$job/nextflow" \
-        ${flags[@]+"${flags[@]}"}; then
+    # (version, name, DOI): the CLI exits 3 when it would refuse the
+    # module, which must not stop the other jobs. Any other failure does.
+    status=0
+    cli nextflow "$pkg" "$job" --dir "$out/$job/nextflow" \
+        ${flags[@]+"${flags[@]}"} || status=$?
+    if [ "$status" -eq 3 ]; then
         echo "::warning::Skipped the Nextflow module of $job: the Nextflow module registry would refuse it (see the error above)."
+    elif [ "$status" -ne 0 ]; then
+        echo "::error::Generating the Nextflow module of $job failed."
+        exit "$status"
     fi
     echo "::endgroup::"
 done
