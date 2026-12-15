@@ -111,9 +111,13 @@ for i in "${!names[@]}"; do
             ${flags[@]+"${flags[@]}"}
     done
     # A module directory (main.nf, meta.yml, README.md, tests/), as the
-    # Nextflow module registry expects.
-    cli nextflow "$pkg" "$job" --dir "$out/$job/nextflow" \
-        ${flags[@]+"${flags[@]}"}
+    # Nextflow module registry expects. The registry is stricter than the
+    # job spec (version, name, DOI), so a refused module must not stop the
+    # others.
+    if ! cli nextflow "$pkg" "$job" --dir "$out/$job/nextflow" \
+        ${flags[@]+"${flags[@]}"}; then
+        echo "::warning::Skipped the Nextflow module of $job: the Nextflow module registry would refuse it (see the error above)."
+    fi
     echo "::endgroup::"
 done
 
