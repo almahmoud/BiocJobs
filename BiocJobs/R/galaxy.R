@@ -375,29 +375,38 @@ writeGalaxyTool <- function(doc, file, job = NULL) {
     invisible(file)
 }
 
+## Where a job's test file `f` is, normalized, or NULL (with a warning
+## unless `warn` is FALSE) when it cannot be staged: missing, a symbolic
+## link, or outside the package. The staged files are published with the
+## wrapper, so they must hold nothing from outside the package.
+.testFileSource <- function(job, f, warn = TRUE) {
+    root <- .specPkgRoot(job)
+    src <- if (!is.null(root)) file.path(root, f) else f
+    base <- paste0(normalizePath(root %||% ".", winslash = "/"), "/")
+    why <- if (!file.exists(src)) "not found"
+    else if (isTRUE(nzchar(Sys.readlink(src))) ||
+             !startsWith(normalizePath(src, winslash = "/"), base))
+        "symbolic link or outside the package"
+    if (is.null(why))
+        return(normalizePath(src, winslash = "/"))
+    if (warn)
+        warning("test file not staged (", why, "): ", src, call. = FALSE)
+    NULL
+}
+
+## The files a test case references: its inputs and expected outputs.
+.testCaseFiles <- function(tc)
+    as.character(unlist(c(tc$inputs, lapply(tc$outputs, function(o)
+        if (is.list(o)) o$file))))
+
 ## Copy the files a job's tests reference into `dest`, flat, by basename.
 ## Galaxy's test-data/ and the Nextflow module's tests/data/ both use this.
 .stageTestFiles <- function(job, dest) {
-    root <- .specPkgRoot(job)
-    base <- paste0(normalizePath(root %||% ".", winslash = "/"), "/")
     for (tc in job$tests) {
-        files <- c(unlist(tc$inputs),
-                   unlist(lapply(tc$outputs, function(o)
-                       if (is.list(o)) o$file else NULL)))
-        for (f in as.character(files)) {
-            src <- if (!is.null(root)) file.path(root, f) else f
-            if (!file.exists(src)) {
-                warning("test file not staged (not found): ", src)
+        for (f in .testCaseFiles(tc)) {
+            src <- .testFileSource(job, f)
+            if (is.null(src))
                 next
-            }
-            ## The staged files are published with the wrapper, so they
-            ## must hold nothing from outside the package.
-            if (isTRUE(nzchar(Sys.readlink(src))) ||
-                !startsWith(normalizePath(src, winslash = "/"), base)) {
-                warning("test file not staged (symbolic link or outside ",
-                        "the package): ", src)
-                next
-            }
             if (!dir.exists(dest))
                 dir.create(dest, recursive = TRUE)
             file.copy(src, file.path(dest, basename(f)), overwrite = TRUE)

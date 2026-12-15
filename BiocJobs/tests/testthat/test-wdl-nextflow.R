@@ -247,7 +247,13 @@ test_that("a non-numeric delta is replaced by the default", {
 })
 
 test_that("test cases whose files share a basename are skipped", {
-    spec <- toy_spec_list()
+    pkg <- file.path(tempfile("toypkg_"), "toy")
+    dir.create(dirname(pkg))
+    file.copy(toy_pkg(), dirname(pkg), recursive = TRUE)
+    dir.create(file.path(pkg, "other"))
+    writeLines("x", file.path(pkg, "other", "matrix.tsv"))
+    spec <- unclass(readJob(file.path(pkg, "inst", "biocjobs",
+                                      "toy-normalize.yaml")))
     spec$tests[[2L]] <- spec$tests[[1L]]
     spec$tests[[2L]]$inputs$matrix <- "other/matrix.tsv"
     dir <- file.path(tempfile("nfmod_"), "toy-normalize")
@@ -258,12 +264,25 @@ test_that("test cases whose files share a basename are skipped", {
     expect_false(any(grepl("test [12]'", nft)))
     expect_true(any(grepl("toy-normalize - stub", nft, fixed = TRUE)))
     ## One file named two ways is not a clash.
-    for (alias in c("./test-data/matrix.tsv", "test-data//matrix.tsv")) {
+    for (alias in c("./test-data/matrix.tsv", "test-data//matrix.tsv",
+                    "other/../test-data/matrix.tsv")) {
         spec$tests[[2L]]$inputs$matrix <- alias
         expect_no_warning(writeNextflowModule(as_job(spec),
                                               tempfile("nfmod_"),
                                               image = "x/y:1"))
     }
+})
+
+test_that("a test case whose file cannot be staged is skipped", {
+    spec <- toy_spec_list()
+    spec$tests[[1L]]$inputs$matrix <- "test-data/nope.tsv"
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    expect_warning(expect_warning(
+        writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+        "test 1 uses a file that cannot be staged ('test-data/nope.tsv')",
+        fixed = TRUE), "test file not staged")
+    nft <- readLines(file.path(dir, "tests", "main.nf.test"))
+    expect_false(any(grepl("test 1'", nft, fixed = TRUE)))
 })
 
 test_that("writeNextflowModule stages tests for an in-memory job", {

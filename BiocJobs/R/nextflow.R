@@ -456,7 +456,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
 ## Groovy source for an option value passed to the process: booleans and
 ## numbers as literals, everything else as a string.
 .nfTestValue <- function(value, option) {
-    if (is.logical(value))
+    if (is.logical(value) && !is.na(value))
         return(tolower(as.character(value)))
     if (option$type %in% c("integer", "float") && .nfIsNumber(value))
         return(as.character(value))
@@ -538,24 +538,19 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
           "        }",
           "    }")
     }
+    ## Where each case's files are, NA for one that cannot be staged.
+    sources <- lapply(job$tests, function(tc) {
+        f <- .testCaseFiles(tc)
+        stats::setNames(vapply(f, function(x)
+            .testFileSource(job, x, warn = FALSE) %||% NA_character_, ""), f)
+    })
     ## Test files are staged flat into tests/data/, so two different files
     ## with one basename leave only one of them there.
-    files_of <- function(tc) gsub("(^|/)\\./", "\\1", gsub("/+", "/",
-        unlist(c(tc$inputs,
-                 lapply(tc$outputs, function(o) if (is.list(o)) o$file)))))
-    files <- unique(as.character(unlist(lapply(job$tests, files_of))))
-    clash <- unique(basename(files)[duplicated(basename(files))])
+    staged <- as.character(unlist(sources, use.names = FALSE))
+    staged <- unique(staged[!is.na(staged)])
+    clash <- unique(basename(staged)[duplicated(basename(staged))])
     cases <- lapply(seq_along(job$tests), function(i) {
         tc <- job$tests[[i]]
-        shared <- intersect(basename(files_of(tc)), clash)
-        if (length(shared)) {
-            warning("job '", job$name, "': test ", i, " uses a file whose ",
-                    "name another test file shares (",
-                    paste0("'", shared, "'", collapse = ", "), "), which ",
-                    "tests/data/ cannot hold apart; skipping it in the ",
-                    "nf-test", call. = FALSE)
-            return(NULL)
-        }
         ## main.nf takes one value for every input and option, so a case
         ## that leaves one out, or gives several, cannot run as an nf-test;
         ## the stub test still covers the job.
@@ -573,9 +568,25 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
                     "nf-test", call. = FALSE)
             return(NULL)
         }
-        asserts <- unlist(lapply(job$outputs, function(e)
-            .nfTestOutputAsserts(e, tc$outputs[[e$name]] %||% list(),
-                                 meta)))
+        skip <- function(why, what) {
+            warning("job '", job$name, "': test ", i, " uses ", why, " (",
+                    paste0("'", what, "'", collapse = ", "), "); skipping ",
+                    "it in the nf-test", call. = FALSE)
+            NULL
+        }
+        src <- sources[[i]]
+        if (anyNA(src))
+            return(skip("a file that cannot be staged",
+                        names(src)[is.na(src)]))
+        shared <- intersect(basename(src), clash)
+        if (length(shared))
+            return(skip(paste("a file whose name another test file shares,",
+                              "which tests/data/ cannot hold apart"),
+                        shared))
+        asserts <- unlist(lapply(job$outputs, function(e) {
+            o <- tc$outputs[[e$name]]
+            .nfTestOutputAsserts(e, if (is.list(o)) o else list(), meta)
+        }))
         block(sprintf("%s - test %d", job$name, i),
               .nfTestInputs(job, tc, meta), asserts)
     })
