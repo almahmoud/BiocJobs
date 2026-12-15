@@ -11,8 +11,11 @@ biocjobsCLI(args = commandArgs(trailingOnly = TRUE))
 \code{commandArgs(trailingOnly = TRUE)}.}
 }
 \value{
-The exit status (0 or 1), invisibly, in an interactive session;
-otherwise quits R with that status.
+The exit status, invisibly, in an interactive session;
+otherwise quits R with that status: 0 on success, 3 when
+\code{nextflow --dir} stops because the Nextflow module registry would
+refuse the module (see \code{\link[=writeNextflowModule]{writeNextflowModule()}}), 1 on any other
+failure.
 }
 \description{
 Entry point for shell-driven use; \code{biocjobsCLI("help")} prints the
