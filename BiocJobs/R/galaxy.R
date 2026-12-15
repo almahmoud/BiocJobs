@@ -376,6 +376,8 @@ writeGalaxyTool <- function(doc, file, job = NULL) {
 ## Copy the files a job's tests reference into `dest`, flat, by basename.
 ## Galaxy's test-data/ and the Nextflow module's tests/data/ both use this.
 .stageTestFiles <- function(job, dest) {
+    ## An in-memory job has no _path, so .specPkgRoot() cannot run.
+    if (!length(job$tests)) return(invisible())
     root <- .specPkgRoot(job)
     base <- paste0(normalizePath(root %||% ".", winslash = "/"), "/")
     for (tc in job$tests) {

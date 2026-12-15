@@ -238,6 +238,7 @@ test_that("a test case leaving out an optional input is skipped", {
 test_that("a job without tests still gets a stub test", {
     spec <- toy_spec_list()
     spec$tests <- NULL
+    spec[["_path"]] <- NULL
     dir <- file.path(tempfile("nfmod_"), "toy-normalize")
     writeNextflowModule(as_job(spec), dir, image = "x/y:1")
     expect_false(dir.exists(file.path(dir, "tests", "data")))
