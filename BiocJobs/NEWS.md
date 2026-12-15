@@ -21,7 +21,9 @@
   layout `nextflow module create` produces, which passes
   `nextflow module validate` and can be published to the Nextflow module
   registry. The directory includes nf-test tests generated from the
-  specification's `tests:`, plus a `-stub` test.
+  specification's `tests:`, plus a `-stub` test. Writing stops on a
+  job version that is not `MAJOR.MINOR.PATCH` or a job name containing
+  `.`, which the registry rejects.
 * Nextflow modules stage each input file as `<input option>.<format>`
   (via `name:`) instead of reusing its original file name.
 * `jobSkeleton()` scaffolds a new job declaration from a template.

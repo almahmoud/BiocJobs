@@ -226,6 +226,28 @@ test_that("writeNextflowModule follows meta = FALSE and the namespace", {
     expect_identical(meta$output[[1L]]$name, "normalized")
 })
 
+test_that("writeNextflowModule rejects what the registry schema would", {
+    dir <- file.path(tempfile("nfmod_"), "toy")
+    spec <- toy_spec_list()
+    spec$version <- "1"
+    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                 "version '1' is not semantic")
+    spec <- toy_spec_list()
+    spec$name <- "toy.norm"
+    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                 "job 'toy.norm'.*no '\\.'")
+    expect_false(dir.exists(dir))
+})
+
+test_that("writeNextflowModule handles a job without inputs or options", {
+    spec <- toy_spec_list()
+    spec$inputs <- list()
+    spec$options <- list()
+    dir <- file.path(tempfile("nfmod_"), "toy")
+    writeNextflowModule(as_job(spec), dir, image = "x/y:1", meta = FALSE)
+    expect_true(file.exists(file.path(dir, "README.md")))
+})
+
 ## ---- HTCondor ----
 
 test_that("htcondorSubmit renders a submit description", {
