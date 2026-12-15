@@ -114,9 +114,18 @@ for i in "${!names[@]}"; do
     # module registry expects. The registry is stricter than the job spec
     # (version, name, DOI): the CLI exits 3 when it would refuse the
     # module, which must not stop the other jobs. Any other failure does.
+    # A declared container may carry a BiocJobs from before module
+    # directories (no --dir): write main.nf alone there.
     status=0
-    cli nextflow "$pkg" "$job" --dir "$out/$job/nextflow" \
-        ${flags[@]+"${flags[@]}"} || status=$?
+    if rscript -e 'quit(status = !("writeNextflowModule" %in% getNamespaceExports("BiocJobs")))'; then
+        cli nextflow "$pkg" "$job" --dir "$out/$job/nextflow" \
+            ${flags[@]+"${flags[@]}"} || status=$?
+    else
+        echo "::warning::BiocJobs in ${run_image:-the host R} predates Nextflow module directories; wrote main.nf only for $job."
+        mkdir -p "$out_host/$job/nextflow"
+        cli nextflow "$pkg" "$job" --out "$out/$job/nextflow/main.nf" \
+            ${flags[@]+"${flags[@]}"} || status=$?
+    fi
     if [ "$status" -eq 3 ]; then
         echo "::warning::Skipped the Nextflow module of $job: the Nextflow module registry would refuse it (see the error above)."
     elif [ "$status" -ne 0 ]; then
