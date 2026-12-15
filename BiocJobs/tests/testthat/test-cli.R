@@ -37,15 +37,14 @@ test_that("nextflow --dir writes a module directory", {
     dir <- file.path(tempfile("cli_"), "toy-normalize")
     expect_identical(cli("nextflow", toy, "toy-normalize", "--dir", dir,
                          "--image", "example.org/toy:1"), 0L)
-    expect_setequal(list.files(dir),
-                    c("main.nf", "meta.yml", "README.md", "tests"))
+    expect_setequal(list.files(dir), c("main.nf", "meta.yml", "README.md"))
     expect_true(any(grepl("example.org/toy:1",
                           readLines(file.path(dir, "main.nf")), fixed = TRUE)))
     expect_error(cli("galaxy", toy, "toy-normalize", "--dir", dir),
                  "'galaxy' does not accept --dir", fixed = TRUE)
     expect_error(cli("nextflow", toy, "toy-normalize", "--dir", dir,
                      "--out", tempfile()),
-                 "'nextflow' takes --out or --dir, not both", fixed = TRUE)
+                 "either --out or --dir, not both", fixed = TRUE)
 })
 
 test_that("failures are reported as a non-zero status or an error", {
