@@ -446,10 +446,12 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
 }
 
 ## Whether a value can go into an nf-test file as a bare Groovy number:
-## plain decimals only, so nothing else lands there as Groovy code.
+## plain decimals only, so nothing else lands there as Groovy code. No
+## leading zero: Groovy reads 010 as octal 8, and 08 does not compile.
 .nfIsNumber <- function(value)
     length(value) == 1L &&
-        grepl("^-?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$", as.character(value))
+        grepl("^-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][-+]?[0-9]+)?$",
+              as.character(value))
 
 ## Groovy source for an option value passed to the process: booleans and
 ## numbers as literals, everything else as a string.
@@ -499,7 +501,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
 .nfTestInputs <- function(job, tc, meta) {
     file_for <- function(e) {
         v <- tc$inputs[[e$name]]
-        if (!is.null(v)) sprintf("file(%s)", .nfTestDataFile(v))
+        if (length(v) == 1L) sprintf("file(%s)", .nfTestDataFile(v))
         else "file(\"${moduleTestDir}/main.nf.test\")"
     }
     files <- vapply(job$inputs, file_for, "")
@@ -508,7 +510,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     else files
     opts <- vapply(job$options, function(o) {
         v <- tc$options[[o$name]] %||% o$default
-        if (!is.null(v)) .nfTestValue(v, o) else .nfTestLiteral(o$name)
+        if (length(v) == 1L) .nfTestValue(v, o) else .nfTestLiteral(o$name)
     }, "")
     args <- c(first, opts)
     sprintf("input[%d] = %s", seq_along(args) - 1L, args)
@@ -538,7 +540,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     }
     ## Test files are staged flat into tests/data/, so two different files
     ## with one basename leave only one of them there.
-    files_of <- function(tc) gsub("(^|/)\\./", "\\1", as.character(
+    files_of <- function(tc) gsub("(^|/)\\./", "\\1", gsub("/+", "/",
         unlist(c(tc$inputs,
                  lapply(tc$outputs, function(o) if (is.list(o)) o$file)))))
     files <- unique(as.character(unlist(lapply(job$tests, files_of))))
@@ -554,17 +556,19 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
                     "nf-test", call. = FALSE)
             return(NULL)
         }
-        ## main.nf takes every input and option, so a case that leaves one
-        ## out cannot run as an nf-test; the stub test still covers the job.
+        ## main.nf takes one value for every input and option, so a case
+        ## that leaves one out, or gives several, cannot run as an nf-test;
+        ## the stub test still covers the job.
         names_of <- function(x) vapply(x, `[[`, "", "name")
         left_out <- c(
-            names_of(Filter(function(e) is.null(tc$inputs[[e$name]]),
+            names_of(Filter(function(e) length(tc$inputs[[e$name]]) != 1L,
                             job$inputs)),
             names_of(Filter(function(o)
-                is.null(tc$options[[o$name]] %||% o$default), job$options)))
+                length(tc$options[[o$name]] %||% o$default) != 1L,
+                job$options)))
         if (length(left_out)) {
-            warning("job '", job$name, "': test ", i, " gives no value for ",
-                    paste0("'", left_out, "'", collapse = ", "),
+            warning("job '", job$name, "': test ", i, " gives no single ",
+                    "value for ", paste0("'", left_out, "'", collapse = ", "),
                     ", which the Nextflow module needs; skipping it in the ",
                     "nf-test", call. = FALSE)
             return(NULL)

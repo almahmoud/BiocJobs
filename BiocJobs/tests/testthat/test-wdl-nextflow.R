@@ -208,7 +208,7 @@ test_that("a test case missing an input or required option is skipped", {
     spec$tests[[1L]]$inputs$matrix <- NULL
     dir <- file.path(tempfile("nfmod_"), "toy-normalize")
     expect_warning(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
-                   "test 1 gives no value for 'matrix'", fixed = TRUE)
+                   "test 1 gives no single value for 'matrix'", fixed = TRUE)
     nft <- readLines(file.path(dir, "tests", "main.nf.test"))
     expect_false(any(grepl("test 1", nft, fixed = TRUE)))
     expect_true(any(grepl("toy-normalize - stub", nft, fixed = TRUE)))
@@ -218,7 +218,7 @@ test_that("a test case missing an input or required option is skipped", {
     spec$tests[[1L]]$options$method <- NULL
     expect_warning(writeNextflowModule(as_job(spec), tempfile("nfmod_"),
                                        image = "x/y:1"),
-                   "test 1 gives no value for 'method'", fixed = TRUE)
+                   "test 1 gives no single value for 'method'", fixed = TRUE)
 })
 
 test_that("a non-numeric value for a numeric option is quoted", {
@@ -229,6 +229,12 @@ test_that("a non-numeric value for a numeric option is quoted", {
                          paste0("'", v, "'"))
     expect_identical(BiocJobs:::.nfTestValue("1e5", list(type = "float")),
                      "1e5")
+    ## Groovy reads a leading zero as octal.
+    for (v in c("08", "010"))
+        expect_identical(BiocJobs:::.nfTestValue(v, list(type = "integer")),
+                         paste0("'", v, "'"))
+    expect_identical(BiocJobs:::.nfTestValue("0.5", list(type = "float")),
+                     "0.5")
 })
 
 test_that("a non-numeric delta is replaced by the default", {
@@ -252,9 +258,12 @@ test_that("test cases whose files share a basename are skipped", {
     expect_false(any(grepl("test [12]'", nft)))
     expect_true(any(grepl("toy-normalize - stub", nft, fixed = TRUE)))
     ## One file named two ways is not a clash.
-    spec$tests[[2L]]$inputs$matrix <- "./test-data/matrix.tsv"
-    expect_no_warning(writeNextflowModule(as_job(spec), tempfile("nfmod_"),
-                                          image = "x/y:1"))
+    for (alias in c("./test-data/matrix.tsv", "test-data//matrix.tsv")) {
+        spec$tests[[2L]]$inputs$matrix <- alias
+        expect_no_warning(writeNextflowModule(as_job(spec),
+                                              tempfile("nfmod_"),
+                                              image = "x/y:1"))
+    }
 })
 
 test_that("writeNextflowModule stages tests for an in-memory job", {
@@ -266,13 +275,23 @@ test_that("writeNextflowModule stages tests for an in-memory job", {
     expect_true(file.exists(file.path(dir, "tests", "main.nf.test")))
 })
 
+test_that("a test case giving several values for an input is skipped", {
+    spec <- toy_spec_list()
+    spec$tests[[1L]]$inputs$matrix <- list("a.tsv", "b.tsv")
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    expect_warning(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                   "test 1 gives no single value for 'matrix'", fixed = TRUE)
+    nft <- readLines(file.path(dir, "tests", "main.nf.test"))
+    expect_true(any(grepl("toy-normalize - stub", nft, fixed = TRUE)))
+})
+
 test_that("a test case leaving out an optional input is skipped", {
     spec <- toy_spec_list()
     spec$inputs[[2L]] <- list(name = "extra", format = "tsv",
                               required = FALSE)
     dir <- file.path(tempfile("nfmod_"), "toy-normalize")
     expect_warning(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
-                   "test 1 gives no value for 'extra'", fixed = TRUE)
+                   "test 1 gives no single value for 'extra'", fixed = TRUE)
     expect_true(file.exists(file.path(dir, "main.nf")))
     nft <- readLines(file.path(dir, "tests", "main.nf.test"))
     expect_false(any(grepl("test 1", nft, fixed = TRUE)))
