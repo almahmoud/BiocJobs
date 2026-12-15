@@ -20,8 +20,10 @@
   Nextflow module directory (`main.nf`, `meta.yml`, `README.md`) in the
   layout `nextflow module create` produces, which passes
   `nextflow module validate` and can be published to the Nextflow module
-  registry. They stop on a job version that is not `MAJOR.MINOR.PATCH`
-  or a job name containing `.`, which the registry rejects.
+  registry. They strip a `https://doi.org/` or `doi:` prefix from the
+  citation DOI, and stop on a job version that is not
+  `MAJOR.MINOR.PATCH`, a job name containing `.`, an invalid namespace
+  or a DOI not of the form `10.NNNN/suffix`, which the registry rejects.
 * Nextflow modules stage each input file as `<input option>.<format>`
   (via `name:`) instead of reusing its original file name.
 * `jobSkeleton()` scaffolds a new job declaration from a template.

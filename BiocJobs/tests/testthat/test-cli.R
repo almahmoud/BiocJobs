@@ -42,6 +42,9 @@ test_that("nextflow --dir writes a module directory", {
                           readLines(file.path(dir, "main.nf")), fixed = TRUE)))
     expect_error(cli("galaxy", toy, "toy-normalize", "--dir", dir),
                  "'galaxy' does not accept --dir", fixed = TRUE)
+    expect_error(cli("nextflow", toy, "toy-normalize", "--dir", dir,
+                     "--out", tempfile()),
+                 "either --out or --dir, not both", fixed = TRUE)
 })
 
 test_that("failures are reported as a non-zero status or an error", {
