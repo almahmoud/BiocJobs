@@ -401,6 +401,10 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
 .nfTestLiteral <- function(value, gstring = TRUE) {
     lit <- gsub("'", "\\'", gsub("\\", "\\\\", as.character(value),
                                  fixed = TRUE), fixed = TRUE)
+    ## Escaping `"` keeps a `"""` in the value from closing the block.
+    lit <- gsub("\"", "\\\"", lit, fixed = TRUE)
+    lit <- gsub("\r", "\\r", gsub("\n", "\\n", lit, fixed = TRUE),
+                fixed = TRUE)
     if (gstring)
         lit <- gsub("$", "\\$", gsub("\\", "\\\\", lit, fixed = TRUE),
                     fixed = TRUE)

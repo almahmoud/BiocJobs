@@ -177,6 +177,11 @@ test_that("nf-test values escape quotes, backslashes and dollars", {
     ## Inside the test file's triple-quoted process block.
     expect_identical(BiocJobs:::.nfTestLiteral("a'b"), "'a\\\\'b'")
     expect_identical(BiocJobs:::.nfTestLiteral("$x"), "'\\$x'")
+    ## Newlines and `"""` would otherwise break the file's compilation.
+    expect_identical(BiocJobs:::.nfTestLiteral("a\nb\r\"\"\"", gstring = FALSE),
+                     "'a\\nb\\r\\\"\\\"\\\"'")
+    expect_identical(BiocJobs:::.nfTestLiteral("a\n\""),
+                     "'a\\\\n\\\\\"'")
 })
 
 test_that("has_text assertions use plain Groovy escaping", {
