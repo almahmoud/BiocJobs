@@ -155,6 +155,8 @@ biocjobsCLI <- function(args = commandArgs(trailingOnly = TRUE)) {
                      paste0("--", unknown, collapse = ", "),
                      if (kube)
                          "; fill inputs and options with kubernetesJob()")
+            if (!is.null(opts$out) && !is.null(opts$dir))
+                stop("'", command, "' takes --out or --dir, not both")
             job <- .cliFindJob(pkg, jobname)
             ## --image overrides the spec's container for every target, so a
             ## CI run can point the artifacts at the image it just built.
