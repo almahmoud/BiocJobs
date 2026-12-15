@@ -228,15 +228,17 @@ test_that("a non-numeric value for a numeric option is quoted", {
                      "'abc'")
 })
 
-test_that("test files sharing a basename are refused before writing", {
+test_that("test cases whose files share a basename are skipped", {
     spec <- toy_spec_list()
     spec$tests[[2L]] <- spec$tests[[1L]]
     spec$tests[[2L]]$inputs$matrix <- "other/matrix.tsv"
     dir <- file.path(tempfile("nfmod_"), "toy-normalize")
-    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
-                 "different test files share the name 'matrix.tsv'",
-                 fixed = TRUE)
-    expect_false(dir.exists(dir))
+    expect_warning(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                   "test 1 uses a file whose name another test file shares",
+                   fixed = TRUE)
+    nft <- readLines(file.path(dir, "tests", "main.nf.test"))
+    expect_false(any(grepl("test [12]'", nft)))
+    expect_true(any(grepl("toy-normalize - stub", nft, fixed = TRUE)))
 })
 
 test_that("a test case leaving out an optional input is skipped", {

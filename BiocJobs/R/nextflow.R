@@ -397,17 +397,6 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
              "semantic (MAJOR.MINOR.PATCH, e.g. '1.0.0'); quote it in the ",
              "YAML so it is not read as a number")
     image <- image %||% job$container %||% .defaultContainer()
-    ## Test files are staged flat into tests/data/, so two different files
-    ## with one basename would leave a test reading the other's file.
-    files <- unique(as.character(unlist(lapply(job$tests, function(tc) {
-        outs <- lapply(tc$outputs, function(o) if (is.list(o)) o$file)
-        c(tc$inputs, outs)
-    }))))
-    clash <- unique(basename(files)[duplicated(basename(files))])
-    if (length(clash))
-        stop("job '", job$name, "': different test files share the name ",
-             paste0("'", clash, "'", collapse = ", "), ", which the ",
-             "module's tests/data/ cannot hold apart", call. = FALSE)
     nf_test <- .nextflowTest(job, meta)
     dir.create(dir, recursive = TRUE, showWarnings = FALSE)
     nextflowModule(job, image = image, meta = meta,
@@ -538,8 +527,23 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
           "        }",
           "    }")
     }
+    ## Test files are staged flat into tests/data/, so two different files
+    ## with one basename leave only one of them there.
+    files_of <- function(tc) as.character(unlist(c(tc$inputs,
+        lapply(tc$outputs, function(o) if (is.list(o)) o$file))))
+    files <- unique(as.character(unlist(lapply(job$tests, files_of))))
+    clash <- unique(basename(files)[duplicated(basename(files))])
     cases <- lapply(seq_along(job$tests), function(i) {
         tc <- job$tests[[i]]
+        shared <- intersect(basename(files_of(tc)), clash)
+        if (length(shared)) {
+            warning("job '", job$name, "': test ", i, " uses a file whose ",
+                    "name another test file shares (",
+                    paste0("'", shared, "'", collapse = ", "), "), which ",
+                    "tests/data/ cannot hold apart; skipping it in the ",
+                    "nf-test", call. = FALSE)
+            return(NULL)
+        }
         ## main.nf takes every input and option, so a case that leaves one
         ## out cannot run as an nf-test; the stub test still covers the job.
         names_of <- function(x) vapply(x, `[[`, "", "name")
