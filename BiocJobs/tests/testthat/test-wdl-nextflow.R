@@ -184,6 +184,14 @@ test_that("nf-test values escape quotes, backslashes and dollars", {
                      "'a\\\\n\\\\\"'")
 })
 
+test_that("test-data basenames are escaped inside Groovy strings", {
+    path <- r"(data/a$"\b.tsv)"
+    expect_identical(BiocJobs:::.nfTestDataFile(path, gstring = FALSE),
+                     r"("${moduleTestDir}/data/a\$\"\\b.tsv")")
+    expect_identical(BiocJobs:::.nfTestDataFile(path),
+                     r"("${moduleTestDir}/data/a\\\$\\"\\\\b.tsv")")
+})
+
 test_that("has_text assertions use plain Groovy escaping", {
     spec <- toy_spec_list()
     spec$tests[[1L]]$outputs$normalized <- list(has_text = "it's a\\b $x")

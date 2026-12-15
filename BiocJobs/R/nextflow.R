@@ -411,6 +411,16 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     paste0("'", lit, "'")
 }
 
+## `"${moduleTestDir}/data/<basename>"` for a test file, its basename
+## escaped for that double-quoted GString and, with `gstring`, once more for
+## the process block around it.
+.nfTestDataFile <- function(path, gstring = TRUE) {
+    name <- gsub('([\\\\"$])', "\\\\\\1", basename(path))
+    if (gstring)
+        name <- gsub('([\\\\$])', "\\\\\\1", name)
+    sprintf("\"${moduleTestDir}/data/%s\"", name)
+}
+
 ## Groovy source for an option value passed to the process: booleans and
 ## numbers as literals, everything else as a string.
 .nfTestValue <- function(value, option) {
@@ -428,8 +438,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     out <- sprintf("process.out.%s[0]%s", e$name, if (meta) "[1]" else "")
     got <- sprintf("new File(%s)", out)
     expected <- if (!is.null(spec$file))
-        sprintf("new File(\"${moduleTestDir}/data/%s\")",
-                basename(spec$file))
+        sprintf("new File(%s)", .nfTestDataFile(spec$file, gstring = FALSE))
     compare <- spec$compare %||% "sim_size"
     if (is.null(expected)) {
         if (!is.null(spec$has_text))
@@ -459,7 +468,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     file_for <- function(e) {
         v <- tc$inputs[[e$name]]
         if (!is.null(v))
-            sprintf("file(\"${moduleTestDir}/data/%s\")", basename(v))
+            sprintf("file(%s)", .nfTestDataFile(v))
         else if (stub) "file(\"${moduleTestDir}/main.nf.test\")"
         else missing_value("input", e$name)
     }
