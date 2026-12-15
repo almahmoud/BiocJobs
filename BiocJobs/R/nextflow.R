@@ -445,16 +445,18 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     sprintf("\"${moduleTestDir}/data/%s\"", name)
 }
 
+## Whether a value can go into an nf-test file as a bare Groovy number:
+## plain decimals only, so nothing else lands there as Groovy code.
+.nfIsNumber <- function(value)
+    length(value) == 1L &&
+        grepl("^-?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$", as.character(value))
+
 ## Groovy source for an option value passed to the process: booleans and
 ## numbers as literals, everything else as a string.
 .nfTestValue <- function(value, option) {
     if (is.logical(value))
         return(tolower(as.character(value)))
-    ## A number goes in bare; anything else in a test case is quoted so it
-    ## cannot land in the test file as Groovy code.
-    if (option$type %in% c("integer", "float") &&
-        grepl("^-?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$",
-              as.character(value)))
+    if (option$type %in% c("integer", "float") && .nfIsNumber(value))
         return(as.character(value))
     .nfTestLiteral(value)
 }
@@ -478,8 +480,14 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     } else {
         ## Other Galaxy comparisons have no direct equivalent; fall back to
         ## the size check, which the expected file still supports.
+        delta <- spec$delta %||% 10000
+        if (!.nfIsNumber(delta)) {
+            warning("output '", e$name, "': delta '", paste(delta),
+                    "' is not a number; using 10000", call. = FALSE)
+            delta <- 10000
+        }
         sprintf("assert Math.abs(%s.length() - %s.length()) <= %s",
-                got, expected, as.character(spec$delta %||% 10000))
+                got, expected, as.character(delta))
     }
 }
 

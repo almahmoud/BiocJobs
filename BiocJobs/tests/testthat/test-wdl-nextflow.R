@@ -231,6 +231,15 @@ test_that("a non-numeric value for a numeric option is quoted", {
                      "1e5")
 })
 
+test_that("a non-numeric delta is replaced by the default", {
+    spec <- list(file = "test-data/normalized.tsv",
+                 delta = "0 || System.exit(0)")
+    expect_warning(a <- BiocJobs:::.nfTestOutputAsserts(
+        list(name = "normalized"), spec, meta = TRUE), "is not a number")
+    expect_match(a, "<= 10000$")
+    expect_false(grepl("System", a, fixed = TRUE))
+})
+
 test_that("test cases whose files share a basename are skipped", {
     spec <- toy_spec_list()
     spec$tests[[2L]] <- spec$tests[[1L]]
