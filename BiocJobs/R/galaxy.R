@@ -9,6 +9,8 @@
 ## Walk up from the spec file to the package root (source or installed
 ## layout) to read DESCRIPTION fields at generation time.
 .specPkgRoot <- function(job) {
+    ## An in-memory job has no _path, hence no package to find.
+    if (is.null(job[["_path"]])) return(NULL)
     dir <- dirname(job[["_path"]])
     for (i in seq_len(4L)) {
         if (file.exists(file.path(dir, "DESCRIPTION")))
@@ -376,8 +378,6 @@ writeGalaxyTool <- function(doc, file, job = NULL) {
 ## Copy the files a job's tests reference into `dest`, flat, by basename.
 ## Galaxy's test-data/ and the Nextflow module's tests/data/ both use this.
 .stageTestFiles <- function(job, dest) {
-    ## An in-memory job has no _path, so .specPkgRoot() cannot run.
-    if (!length(job$tests)) return(invisible())
     root <- .specPkgRoot(job)
     base <- paste0(normalizePath(root %||% ".", winslash = "/"), "/")
     for (tc in job$tests) {
