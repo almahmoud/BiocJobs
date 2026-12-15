@@ -48,6 +48,19 @@ test_that("nextflow --dir writes a module directory", {
                  "either --out or --dir, not both", fixed = TRUE)
 })
 
+test_that("a module the registry would refuse exits with status 3", {
+    pkg <- file.path(tempfile("refused_"), "toy")
+    dir.create(dirname(pkg))
+    file.copy(toy, dirname(pkg), recursive = TRUE)
+    spec <- file.path(pkg, "inst", "biocjobs", "toy-normalize.yaml")
+    writeLines(sub("^version:.*", "version: 1.0", readLines(spec)), spec)
+    dir <- file.path(tempfile("cli_"), "toy-normalize")
+    run <- function(...) suppressMessages(BiocJobs:::.cliRun(c(...)))
+    expect_identical(run("nextflow", pkg, "toy-normalize", "--dir", dir), 3L)
+    expect_false(dir.exists(dir))
+    expect_identical(run("nextflow", pkg, "no-such-job", "--dir", dir), 1L)
+})
+
 test_that("failures are reported as a non-zero status or an error", {
     bad <- tempfile("badpkg_")
     dir.create(bad)

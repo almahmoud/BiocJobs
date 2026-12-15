@@ -335,6 +335,14 @@ nextflowModule <- function(job, image = NULL, file = NULL,
     ), collapse = "\n")
 }
 
+## Signal that the Nextflow module registry would refuse a module: a
+## classed error, so callers such as biocjobsCLI() can tell it apart from
+## other failures.
+.registryRefusal <- function(...)
+    stop(structure(class = c("biocjobs_registry_refusal", "error",
+                             "condition"),
+                   list(message = paste0(...), call = NULL)))
+
 #' Write a Nextflow module directory from a job
 #'
 #' Writes the module layout that `nextflow module create` produces and the
@@ -374,20 +382,20 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     ## The registry schema (nextflow-io/schemas, module/v1) is stricter
     ## than validateJob(): reject what `nextflow module validate` would.
     if (!grepl("^[a-zA-Z0-9_-]+$", job$name))
-        stop("job '", job$name, "': a Nextflow module name allows only ",
-             "letters, digits, '_' and '-' (no '.')", call. = FALSE)
+        .registryRefusal("job '", job$name, "': a Nextflow module name allows only ",
+             "letters, digits, '_' and '-' (no '.')")
     if (!grepl("^[a-zA-Z0-9._-]+$", namespace))
-        stop("namespace '", namespace, "': a Nextflow module namespace ",
-             "allows only letters, digits, '.', '_' and '-'", call. = FALSE)
+        .registryRefusal("namespace '", namespace, "': a Nextflow module namespace ",
+             "allows only letters, digits, '.', '_' and '-'")
     doi <- .nfDoi(job)
     if (!is.null(doi) && !grepl("^10\\.[0-9]{4,9}/[^,]+$", doi))
-        stop("job '", job$name, "': citation DOI '", doi, "' is not of ",
-             "the form '10.NNNN/suffix'", call. = FALSE)
+        .registryRefusal("job '", job$name, "': citation DOI '", doi, "' is not of ",
+             "the form '10.NNNN/suffix'")
     version <- as.character(job$version %||% "0.1.0")
     if (!grepl("^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9_.-]+)?$", version))
-        stop("job '", job$name, "': version '", version, "' is not ",
+        .registryRefusal("job '", job$name, "': version '", version, "' is not ",
              "semantic (MAJOR.MINOR.PATCH, e.g. '1.0.0'); quote it in the ",
-             "YAML so it is not read as a number", call. = FALSE)
+             "YAML so it is not read as a number")
     image <- image %||% job$container %||% .defaultContainer()
     ## Test files are staged flat into tests/data/, so two different files
     ## with one basename would leave a test reading the other's file.

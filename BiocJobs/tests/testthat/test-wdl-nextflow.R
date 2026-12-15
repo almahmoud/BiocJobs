@@ -284,6 +284,8 @@ test_that("writeNextflowModule rejects what the registry schema would", {
     spec$version <- "1"
     expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
                  "version '1' is not semantic")
+    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                 class = "biocjobs_registry_refusal")
     spec <- toy_spec_list()
     spec$name <- "toy.norm"
     expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),

@@ -43,8 +43,11 @@ installed package name.
 #'
 #' @param args Command-line arguments; defaults to
 #'   `commandArgs(trailingOnly = TRUE)`.
-#' @return The exit status (0 or 1), invisibly, in an interactive session;
-#'   otherwise quits R with that status.
+#' @return The exit status, invisibly, in an interactive session;
+#'   otherwise quits R with that status: 0 on success, 3 when
+#'   `nextflow --dir` stops because the Nextflow module registry would
+#'   refuse the module (see [writeNextflowModule()]), 1 on any other
+#'   failure.
 #' @examples
 #' ## The CLI exists for shells and build infrastructure; from R, call the
 #' ## same functions it dispatches to.
@@ -62,13 +65,19 @@ installed package name.
 #' file.exists(out)
 #' @export
 biocjobsCLI <- function(args = commandArgs(trailingOnly = TRUE)) {
-    status <- tryCatch(.cliDispatch(args), error = function(e) {
-        message("error: ", conditionMessage(e))
-        1L
-    })
+    status <- .cliRun(args)
     if (!interactive())
         quit(status = status, save = "no")
     invisible(status)
+}
+
+## Dispatch a command and turn an error into its exit status: 3 when the
+## Nextflow module registry would refuse the module, 1 otherwise.
+.cliRun <- function(args) {
+    report <- function(e) message("error: ", conditionMessage(e))
+    tryCatch(.cliDispatch(args),
+             biocjobs_registry_refusal = function(e) { report(e); 3L },
+             error = function(e) { report(e); 1L })
 }
 
 .cliDispatch <- function(args) {
