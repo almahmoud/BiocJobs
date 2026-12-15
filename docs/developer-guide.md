@@ -361,7 +361,10 @@ staged into `test-data/` next to the generated XML, the layout
 `planemo test` expects. The Nextflow module directory gets the same tests
 as [nf-test](https://www.nf-test.com) cases in `tests/main.nf.test`, with
 the files in `tests/data/`, plus a `-stub` test that runs without R or a
-container. Keep test data tiny (the DESeq2 example simulates
+container. A case that lacks a single value for every input and option,
+or uses a file that cannot be staged or whose name another test file
+shares, is left out with a warning. Comparisons other than `diff` and
+`has_text` become a size check. Keep test data tiny (the DESeq2 example simulates
 600 genes × 6 samples with a fixed seed; the generator script is committed
 next to the data). Generate expected outputs by running the job once
 locally and copying the results; the test then pins today's behavior.

@@ -33,6 +33,9 @@ file inputs travel together in one \verb{tuple val(meta), path(...)}
 input led by a \code{meta} map, every output is emitted as
 \verb{tuple val(meta), path(...)} so that map flows on to the next
 process, and the process \code{tag} is \verb{$\{meta.id\}}.
+Input files are staged (symlinked) into the work directory as
+\verb{<input name>.<format extension>}, e.g. \code{counts.tsv}, whatever their
+original file names.
 Passing \code{meta = FALSE} emits plain \code{path} inputs and tags with the
 first input file's name instead, for pipelines without meta maps.
 }

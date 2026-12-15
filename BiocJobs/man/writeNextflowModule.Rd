@@ -40,7 +40,10 @@ in \verb{tests/data/}. Each test case in the specification becomes a test
 that runs the job in its container and compares the outputs the way
 the Galaxy tests do; a further \code{-stub} test checks the module's wiring
 without R or a container. Run them with
-\verb{nf-test test <dir>/tests/main.nf.test}.
+\verb{nf-test test <dir>/tests/main.nf.test}. A test case is left out, with
+a warning, when it lacks a single value for every input and option, or
+uses a file that cannot be staged or whose name another test file
+shares in \verb{tests/data/}.
 
 The module is named \verb{<namespace>/<job name>}. Its version, description
 and license come from the job specification.
