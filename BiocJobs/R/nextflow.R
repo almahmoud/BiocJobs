@@ -453,7 +453,8 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     ## A number goes in bare; anything else in a test case is quoted so it
     ## cannot land in the test file as Groovy code.
     if (option$type %in% c("integer", "float") &&
-        !is.na(suppressWarnings(as.numeric(value))))
+        grepl("^-?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$",
+              as.character(value)))
         return(as.character(value))
     .nfTestLiteral(value)
 }
@@ -529,8 +530,9 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     }
     ## Test files are staged flat into tests/data/, so two different files
     ## with one basename leave only one of them there.
-    files_of <- function(tc) as.character(unlist(c(tc$inputs,
-        lapply(tc$outputs, function(o) if (is.list(o)) o$file))))
+    files_of <- function(tc) gsub("(^|/)\\./", "\\1", as.character(
+        unlist(c(tc$inputs,
+                 lapply(tc$outputs, function(o) if (is.list(o)) o$file)))))
     files <- unique(as.character(unlist(lapply(job$tests, files_of))))
     clash <- unique(basename(files)[duplicated(basename(files))])
     cases <- lapply(seq_along(job$tests), function(i) {

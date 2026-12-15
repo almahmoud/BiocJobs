@@ -224,8 +224,11 @@ test_that("a test case missing an input or required option is skipped", {
 test_that("a non-numeric value for a numeric option is quoted", {
     expect_identical(BiocJobs:::.nfTestValue(10, list(type = "integer")),
                      "10")
-    expect_identical(BiocJobs:::.nfTestValue("abc", list(type = "integer")),
-                     "'abc'")
+    for (v in c("abc", "Inf", "5.", "0x10"))
+        expect_identical(BiocJobs:::.nfTestValue(v, list(type = "float")),
+                         paste0("'", v, "'"))
+    expect_identical(BiocJobs:::.nfTestValue("1e5", list(type = "float")),
+                     "1e5")
 })
 
 test_that("test cases whose files share a basename are skipped", {
@@ -239,6 +242,19 @@ test_that("test cases whose files share a basename are skipped", {
     nft <- readLines(file.path(dir, "tests", "main.nf.test"))
     expect_false(any(grepl("test [12]'", nft)))
     expect_true(any(grepl("toy-normalize - stub", nft, fixed = TRUE)))
+    ## One file named two ways is not a clash.
+    spec$tests[[2L]]$inputs$matrix <- "./test-data/matrix.tsv"
+    expect_no_warning(writeNextflowModule(as_job(spec), tempfile("nfmod_"),
+                                          image = "x/y:1"))
+})
+
+test_that("writeNextflowModule stages tests for an in-memory job", {
+    spec <- toy_spec_list()
+    spec[["_path"]] <- NULL
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    expect_no_error(suppressWarnings(
+        writeNextflowModule(as_job(spec), dir, image = "x/y:1")))
+    expect_true(file.exists(file.path(dir, "tests", "main.nf.test")))
 })
 
 test_that("a test case leaving out an optional input is skipped", {
