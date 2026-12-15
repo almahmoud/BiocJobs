@@ -168,7 +168,27 @@ test_that("writeNextflowModule rejects what the registry schema would", {
     spec$name <- "toy.norm"
     expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
                  "job 'toy.norm'.*no '\\.'")
+    expect_error(writeNextflowModule(toy_job(), dir, image = "x/y:1",
+                                     namespace = "my lab"),
+                 "namespace 'my lab'")
+    spec <- toy_spec_list()
+    spec$citations <- list(list(doi = "https://example.org/paper"))
+    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                 "citation DOI")
     expect_false(dir.exists(dir))
+})
+
+test_that("writeNextflowModule writes the bare form of a URL DOI", {
+    dir <- file.path(tempfile("nfmod_"), "toy")
+    spec <- toy_spec_list()
+    for (doi in c("https://doi.org/10.1186/s13059-014-0550-8",
+                  "doi:10.1186/s13059-014-0550-8")) {
+        spec$citations <- list(list(doi = doi))
+        writeNextflowModule(as_job(spec), dir, image = "x/y:1")
+        meta <- yaml::read_yaml(file.path(dir, "meta.yml"))
+        expect_identical(meta$tools[[1L]][[1L]]$doi,
+                         "10.1186/s13059-014-0550-8")
+    }
 })
 
 test_that("writeNextflowModule handles a job without inputs or options", {

@@ -238,6 +238,15 @@ nextflowModule <- function(job, image = NULL, file = NULL,
           list(enum = as.list(as.character(e$choices))))
 }
 
+## The first citation's DOI in the bare `10.x/...` form the registry
+## schema requires, without a `https://doi.org/` or `doi:` prefix.
+.nfDoi <- function(job) {
+    doi <- if (length(job$citations)) job$citations[[1L]]$doi
+    if (!is.null(doi))
+        sub("^(https?://(dx\\.)?doi\\.org/|doi:)", "", as.character(doi),
+            ignore.case = TRUE)
+}
+
 ## The meta.yml of a module directory, as a list in the shape of the
 ## Nextflow module schema
 ## (https://github.com/nextflow-io/schemas, module/v1). Inputs and
@@ -259,8 +268,7 @@ nextflowModule <- function(job, image = NULL, file = NULL,
     homepage <- sprintf("https://bioconductor.org/packages/%s", job$package)
     tool <- c(list(description = .oneline(job$title %||% job$package),
                    homepage = homepage),
-              if (length(job$citations) && !is.null(job$citations[[1L]]$doi))
-                  list(doi = as.character(job$citations[[1L]]$doi)))
+              if (!is.null(doi <- .nfDoi(job))) list(doi = doi))
     list(
         name = paste0(namespace, "/", job$name),
         version = as.character(job$version %||% "0.1.0"),
@@ -360,6 +368,13 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     if (!grepl("^[a-zA-Z0-9_-]+$", job$name))
         stop("job '", job$name, "': a Nextflow module name allows only ",
              "letters, digits, '_' and '-' (no '.')", call. = FALSE)
+    if (!grepl("^[a-zA-Z0-9._-]+$", namespace))
+        stop("namespace '", namespace, "': a Nextflow module namespace ",
+             "allows only letters, digits, '.', '_' and '-'", call. = FALSE)
+    doi <- .nfDoi(job)
+    if (!is.null(doi) && !grepl("^10\\.[0-9]{4,9}/[^,]+$", doi))
+        stop("job '", job$name, "': citation DOI '", doi, "' is not of ",
+             "the form '10.NNNN/suffix'", call. = FALSE)
     version <- as.character(job$version %||% "0.1.0")
     if (!grepl("^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9_.-]+)?$", version))
         stop("job '", job$name, "': version '", version, "' is not ",
