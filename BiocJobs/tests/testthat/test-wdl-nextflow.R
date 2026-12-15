@@ -218,6 +218,23 @@ test_that("a test case missing an input or required option is an error", {
                  "no value for required option 'method'", fixed = TRUE)
 })
 
+test_that("a test case leaving out an optional input is skipped", {
+    spec <- toy_spec_list()
+    spec$inputs[[2L]] <- list(name = "extra", format = "tsv",
+                              required = FALSE)
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    expect_warning(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                   "test 1 leaves out optional input 'extra'", fixed = TRUE)
+    expect_true(file.exists(file.path(dir, "main.nf")))
+    nft <- readLines(file.path(dir, "tests", "main.nf.test"))
+    expect_false(any(grepl("test 1", nft, fixed = TRUE)))
+    expect_true(any(grepl("toy-normalize - stub", nft, fixed = TRUE)))
+    ## The stub stands the test file in for the input it was not given.
+    expect_true(any(grepl(paste0('data/matrix.tsv"), ',
+                                 'file("${moduleTestDir}/main.nf.test") ]'),
+                          nft, fixed = TRUE)))
+})
+
 test_that("a job without tests still gets a stub test", {
     spec <- toy_spec_list()
     spec$tests <- NULL
