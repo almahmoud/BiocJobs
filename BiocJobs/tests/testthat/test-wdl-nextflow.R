@@ -221,6 +221,13 @@ test_that("a test case missing an input or required option is skipped", {
                    "test 1 gives no value for 'method'", fixed = TRUE)
 })
 
+test_that("a non-numeric value for a numeric option is quoted", {
+    expect_identical(BiocJobs:::.nfTestValue(10, list(type = "integer")),
+                     "10")
+    expect_identical(BiocJobs:::.nfTestValue("abc", list(type = "integer")),
+                     "'abc'")
+})
+
 test_that("test files sharing a basename are refused before writing", {
     spec <- toy_spec_list()
     spec$tests[[2L]] <- spec$tests[[1L]]

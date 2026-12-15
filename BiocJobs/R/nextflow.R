@@ -453,7 +453,10 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
 .nfTestValue <- function(value, option) {
     if (is.logical(value))
         return(tolower(as.character(value)))
-    if (option$type %in% c("integer", "float"))
+    ## A number goes in bare; anything else in a test case is quoted so it
+    ## cannot land in the test file as Groovy code.
+    if (option$type %in% c("integer", "float") &&
+        !is.na(suppressWarnings(as.numeric(value))))
         return(as.character(value))
     .nfTestLiteral(value)
 }
