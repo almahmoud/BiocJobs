@@ -308,7 +308,8 @@ nextflowModule <- function(job, image = NULL, file = NULL,
         "",
         "workflow {",
         sprintf("    %s(", proc),
-        paste0("        ", args, c(rep(",", length(args) - 1L), "")),
+        paste0("        ", args,
+               c(rep(",", max(length(args) - 1L, 0L)), "")),
         "    )",
         "}",
         "```",
@@ -354,6 +355,16 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     if (is.character(job))
         job <- readJob(job)
     stopifnot(inherits(job, "BiocJob"))
+    ## The registry schema (nextflow-io/schemas, module/v1) is stricter
+    ## than validateJob(): reject what `nextflow module validate` would.
+    if (!grepl("^[a-zA-Z0-9_-]+$", job$name))
+        stop("job '", job$name, "': a Nextflow module name allows only ",
+             "letters, digits, '_' and '-' (no '.')", call. = FALSE)
+    version <- as.character(job$version %||% "0.1.0")
+    if (!grepl("^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9_.-]+)?$", version))
+        stop("job '", job$name, "': version '", version, "' is not ",
+             "semantic (MAJOR.MINOR.PATCH, e.g. '1.0.0'); quote it in the ",
+             "YAML so it is not read as a number", call. = FALSE)
     image <- image %||% job$container %||% .defaultContainer()
     dir.create(dir, recursive = TRUE, showWarnings = FALSE)
     nextflowModule(job, image = image, meta = meta,
