@@ -221,6 +221,17 @@ test_that("a test case missing an input or required option is skipped", {
                    "test 1 gives no value for 'method'", fixed = TRUE)
 })
 
+test_that("test files sharing a basename are refused before writing", {
+    spec <- toy_spec_list()
+    spec$tests[[2L]] <- spec$tests[[1L]]
+    spec$tests[[2L]]$inputs$matrix <- "other/matrix.tsv"
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                 "different test files share the name 'matrix.tsv'",
+                 fixed = TRUE)
+    expect_false(dir.exists(dir))
+})
+
 test_that("a test case leaving out an optional input is skipped", {
     spec <- toy_spec_list()
     spec$inputs[[2L]] <- list(name = "extra", format = "tsv",

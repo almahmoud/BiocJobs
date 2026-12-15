@@ -389,6 +389,17 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
              "semantic (MAJOR.MINOR.PATCH, e.g. '1.0.0'); quote it in the ",
              "YAML so it is not read as a number", call. = FALSE)
     image <- image %||% job$container %||% .defaultContainer()
+    ## Test files are staged flat into tests/data/, so two different files
+    ## with one basename would leave a test reading the other's file.
+    files <- unique(as.character(unlist(lapply(job$tests, function(tc) {
+        outs <- lapply(tc$outputs, function(o) if (is.list(o)) o$file)
+        c(tc$inputs, outs)
+    }))))
+    clash <- unique(basename(files)[duplicated(basename(files))])
+    if (length(clash))
+        stop("job '", job$name, "': different test files share the name ",
+             paste0("'", clash, "'", collapse = ", "), ", which the ",
+             "module's tests/data/ cannot hold apart", call. = FALSE)
     nf_test <- .nextflowTest(job, meta)
     dir.create(dir, recursive = TRUE, showWarnings = FALSE)
     nextflowModule(job, image = image, meta = meta,
