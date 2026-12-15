@@ -112,8 +112,7 @@ for i in "${!names[@]}"; do
     done
     # A module directory (main.nf, meta.yml, README.md, tests/), as the
     # Nextflow module registry expects. The registry is stricter than the
-    # job spec (version, name, DOI), and an nf-test case needs every
-    # required input and option, so a refused module must not stop the
+    # job spec (version, name, DOI), so a refused module must not stop the
     # others.
     if ! cli nextflow "$pkg" "$job" --dir "$out/$job/nextflow" \
         ${flags[@]+"${flags[@]}"}; then

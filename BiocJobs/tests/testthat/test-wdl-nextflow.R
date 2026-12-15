@@ -203,19 +203,22 @@ test_that("has_text assertions use plain Groovy escaping", {
     expect_match(nft, ".text.contains('it\\'s a\\\\b $x')", fixed = TRUE)
 })
 
-test_that("a test case missing an input or required option is an error", {
+test_that("a test case missing an input or required option is skipped", {
     spec <- toy_spec_list()
     spec$tests[[1L]]$inputs$matrix <- NULL
-    expect_error(writeNextflowModule(as_job(spec), tempfile("nfmod_"),
-                                     image = "x/y:1"),
-                 "no value for input 'matrix'", fixed = TRUE)
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    expect_warning(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                   "test 1 gives no value for 'matrix'", fixed = TRUE)
+    nft <- readLines(file.path(dir, "tests", "main.nf.test"))
+    expect_false(any(grepl("test 1", nft, fixed = TRUE)))
+    expect_true(any(grepl("toy-normalize - stub", nft, fixed = TRUE)))
     spec <- toy_spec_list()
     spec$options[[1L]]$default <- NULL
     spec$options[[1L]]$required <- TRUE
     spec$tests[[1L]]$options$method <- NULL
-    expect_error(writeNextflowModule(as_job(spec), tempfile("nfmod_"),
-                                     image = "x/y:1"),
-                 "no value for required option 'method'", fixed = TRUE)
+    expect_warning(writeNextflowModule(as_job(spec), tempfile("nfmod_"),
+                                       image = "x/y:1"),
+                   "test 1 gives no value for 'method'", fixed = TRUE)
 })
 
 test_that("a test case leaving out an optional input is skipped", {
@@ -224,7 +227,7 @@ test_that("a test case leaving out an optional input is skipped", {
                               required = FALSE)
     dir <- file.path(tempfile("nfmod_"), "toy-normalize")
     expect_warning(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
-                   "test 1 leaves out optional input 'extra'", fixed = TRUE)
+                   "test 1 gives no value for 'extra'", fixed = TRUE)
     expect_true(file.exists(file.path(dir, "main.nf")))
     nft <- readLines(file.path(dir, "tests", "main.nf.test"))
     expect_false(any(grepl("test 1", nft, fixed = TRUE)))

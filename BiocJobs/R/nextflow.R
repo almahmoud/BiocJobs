@@ -389,6 +389,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
              "semantic (MAJOR.MINOR.PATCH, e.g. '1.0.0'); quote it in the ",
              "YAML so it is not read as a number", call. = FALSE)
     image <- image %||% job$container %||% .defaultContainer()
+    nf_test <- .nextflowTest(job, meta)
     dir.create(dir, recursive = TRUE, showWarnings = FALSE)
     nextflowModule(job, image = image, meta = meta,
                    file = file.path(dir, "main.nf"))
@@ -403,7 +404,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
                file.path(dir, "README.md"))
     tests <- file.path(dir, "tests")
     dir.create(tests, showWarnings = FALSE)
-    writeLines(.nextflowTest(job, meta), file.path(tests, "main.nf.test"))
+    writeLines(nf_test, file.path(tests, "main.nf.test"))
     .stageTestFiles(job, file.path(tests, "data"))
     invisible(dir)
 }
@@ -470,21 +471,16 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     }
 }
 
-## The `process { """...""" }` input lines for a test case. For the stub
-## test the test file itself stands in for any input `tc` leaves out, and
-## an option's name for any required option: the stub block never reads
-## them, but Nextflow needs a file that exists to stage. A real test case
-## must supply both.
-.nfTestInputs <- function(job, tc, meta, stub = FALSE) {
-    missing_value <- function(what, name)
-        stop("job '", job$name, "': a test case gives no value for ", what,
-             " '", name, "', so its nf-test cannot run", call. = FALSE)
+## The `process { """...""" }` input lines for a test case. The test
+## file itself stands in for any input `tc` leaves out, and an option's
+## name for any option without a value. Only the stub test gets there
+## (.nextflowTest() skips real cases that leave values out): the stub block
+## never reads them, but Nextflow needs a file that exists to stage.
+.nfTestInputs <- function(job, tc, meta) {
     file_for <- function(e) {
         v <- tc$inputs[[e$name]]
-        if (!is.null(v))
-            sprintf("file(%s)", .nfTestDataFile(v))
-        else if (stub) "file(\"${moduleTestDir}/main.nf.test\")"
-        else missing_value("input", e$name)
+        if (!is.null(v)) sprintf("file(%s)", .nfTestDataFile(v))
+        else "file(\"${moduleTestDir}/main.nf.test\")"
     }
     files <- vapply(job$inputs, file_for, "")
     first <- if (meta)
@@ -492,9 +488,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     else files
     opts <- vapply(job$options, function(o) {
         v <- tc$options[[o$name]] %||% o$default
-        if (!is.null(v)) .nfTestValue(v, o)
-        else if (stub) .nfTestLiteral(o$name)
-        else missing_value("required option", o$name)
+        if (!is.null(v)) .nfTestValue(v, o) else .nfTestLiteral(o$name)
     }, "")
     args <- c(first, opts)
     sprintf("input[%d] = %s", seq_along(args) - 1L, args)
@@ -524,16 +518,19 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     }
     cases <- lapply(seq_along(job$tests), function(i) {
         tc <- job$tests[[i]]
-        ## main.nf takes every input, so a case that leaves out an optional
-        ## one cannot run as an nf-test; the stub test still covers the job.
-        left_out <- Filter(function(e)
-            isFALSE(e$required) && is.null(tc$inputs[[e$name]]), job$inputs)
+        ## main.nf takes every input and option, so a case that leaves one
+        ## out cannot run as an nf-test; the stub test still covers the job.
+        names_of <- function(x) vapply(x, `[[`, "", "name")
+        left_out <- c(
+            names_of(Filter(function(e) is.null(tc$inputs[[e$name]]),
+                            job$inputs)),
+            names_of(Filter(function(o)
+                is.null(tc$options[[o$name]] %||% o$default), job$options)))
         if (length(left_out)) {
-            warning("job '", job$name, "': test ", i, " leaves out optional ",
-                    "input ", paste0("'", vapply(left_out, `[[`, "", "name"),
-                                     "'", collapse = ", "),
-                    ", which the Nextflow module cannot omit; skipping it ",
-                    "in the nf-test", call. = FALSE)
+            warning("job '", job$name, "': test ", i, " gives no value for ",
+                    paste0("'", left_out, "'", collapse = ", "),
+                    ", which the Nextflow module needs; skipping it in the ",
+                    "nf-test", call. = FALSE)
             return(NULL)
         }
         asserts <- unlist(lapply(job$outputs, function(e)
@@ -545,7 +542,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     stub_asserts <- vapply(job$outputs, function(e)
         sprintf("assert process.out.%s.size() == 1", e$name), "")
     stub_inputs <- .nfTestInputs(job, if (length(job$tests)) job$tests[[1L]],
-                                 meta, stub = TRUE)
+                                 meta)
     paste(c(
         sprintf("// Generated by BiocJobs %s from the '%s' job. Do not edit.",
                 .biocjobsVersion(), job$name),
