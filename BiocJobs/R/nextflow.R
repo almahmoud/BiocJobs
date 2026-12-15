@@ -433,14 +433,20 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
 
 ## The `process { """...""" }` input lines for a test case. With `tc` NULL
 ## (a stub test for a job that declares no tests) the test file itself
-## stands in for every input: the stub block never reads them, but
-## Nextflow needs a file that exists to stage.
+## stands in for every input and an option's name for every required
+## option: the stub block never reads them, but Nextflow needs a file that
+## exists to stage. A real test case must supply both.
 .nfTestInputs <- function(job, tc, meta) {
+    stub <- is.null(tc)
+    missing_value <- function(what, name)
+        stop("job '", job$name, "': a test case gives no value for ", what,
+             " '", name, "', so its nf-test cannot run", call. = FALSE)
     file_for <- function(e) {
         v <- tc$inputs[[e$name]]
-        if (is.null(v))
-            "file(\"${moduleTestDir}/main.nf.test\")"
-        else sprintf("file(\"${moduleTestDir}/data/%s\")", basename(v))
+        if (!is.null(v))
+            sprintf("file(\"${moduleTestDir}/data/%s\")", basename(v))
+        else if (stub) "file(\"${moduleTestDir}/main.nf.test\")"
+        else missing_value("input", e$name)
     }
     files <- vapply(job$inputs, file_for, "")
     first <- if (meta)
@@ -448,8 +454,9 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     else files
     opts <- vapply(job$options, function(o) {
         v <- tc$options[[o$name]] %||% o$default
-        ## A required option with no value: any string satisfies the stub.
-        if (is.null(v)) .nfTestLiteral(o$name) else .nfTestValue(v, o)
+        if (!is.null(v)) .nfTestValue(v, o)
+        else if (stub) .nfTestLiteral(o$name)
+        else missing_value("required option", o$name)
     }, "")
     args <- c(first, opts)
     sprintf("input[%d] = %s", seq_along(args) - 1L, args)

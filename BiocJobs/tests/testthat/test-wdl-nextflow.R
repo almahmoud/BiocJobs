@@ -190,6 +190,21 @@ test_that("has_text assertions use plain Groovy escaping", {
     expect_match(nft, ".text.contains('it\\'s a\\\\b $x')", fixed = TRUE)
 })
 
+test_that("a test case missing an input or required option is an error", {
+    spec <- toy_spec_list()
+    spec$tests[[1L]]$inputs$matrix <- NULL
+    expect_error(writeNextflowModule(as_job(spec), tempfile("nfmod_"),
+                                     image = "x/y:1"),
+                 "no value for input 'matrix'", fixed = TRUE)
+    spec <- toy_spec_list()
+    spec$options[[1L]]$default <- NULL
+    spec$options[[1L]]$required <- TRUE
+    spec$tests[[1L]]$options$method <- NULL
+    expect_error(writeNextflowModule(as_job(spec), tempfile("nfmod_"),
+                                     image = "x/y:1"),
+                 "no value for required option 'method'", fixed = TRUE)
+})
+
 test_that("a job without tests still gets a stub test", {
     spec <- toy_spec_list()
     spec$tests <- NULL
