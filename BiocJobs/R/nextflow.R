@@ -238,10 +238,10 @@ nextflowModule <- function(job, image = NULL, file = NULL,
           list(enum = as.list(as.character(e$choices))))
 }
 
-## The first citation's DOI in the bare `10.x/...` form the registry
+## The first citation DOI in the bare `10.x/...` form the registry
 ## schema requires, without a `https://doi.org/` or `doi:` prefix.
 .nfDoi <- function(job) {
-    doi <- if (length(job$citations)) job$citations[[1L]]$doi
+    doi <- Find(Negate(is.null), lapply(job$citations, `[[`, "doi"))
     if (!is.null(doi))
         sub("^(https?://(dx\\.)?doi\\.org/|doi:)", "", as.character(doi),
             ignore.case = TRUE)
