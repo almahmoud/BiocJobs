@@ -382,15 +382,17 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     invisible(dir)
 }
 
-## A value as a Groovy single-quoted string literal, written inside the
-## triple-quoted `process { """...""" }` block of an nf-test file. That
-## block is itself a Groovy string, so its backslashes and `$` are escaped
-## once more on top of the literal's own escaping.
-.nfTestLiteral <- function(value) {
+## A value as a Groovy single-quoted string literal. With `gstring`, the
+## literal is written inside the triple-quoted `process { """...""" }`
+## block of an nf-test file; that block is itself a Groovy string, so its
+## backslashes and `$` are escaped once more on top of the literal's own.
+## Plain Groovy code, such as the `then { }` block, takes `gstring = FALSE`.
+.nfTestLiteral <- function(value, gstring = TRUE) {
     lit <- gsub("'", "\\'", gsub("\\", "\\\\", as.character(value),
                                  fixed = TRUE), fixed = TRUE)
-    lit <- gsub("$", "\\$", gsub("\\", "\\\\", lit, fixed = TRUE),
-                fixed = TRUE)
+    if (gstring)
+        lit <- gsub("$", "\\$", gsub("\\", "\\\\", lit, fixed = TRUE),
+                    fixed = TRUE)
     paste0("'", lit, "'")
 }
 
@@ -417,7 +419,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     if (is.null(expected)) {
         if (!is.null(spec$has_text))
             sprintf("assert %s.text.contains(%s)", got,
-                    .nfTestLiteral(spec$has_text))
+                    .nfTestLiteral(spec$has_text, gstring = FALSE))
         else sprintf("assert %s.length() > 0", got)
     } else if (identical(compare, "diff")) {
         sprintf("assert %s.text == %s.text", got, expected)
@@ -458,7 +460,7 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
 .nextflowTest <- function(job, meta) {
     proc <- .nextflowProcessName(job)
     block <- function(name, inputs, asserts, stub = FALSE) {
-        c(sprintf("    test(%s) {", .nfTestLiteral(name)),
+        c(sprintf("    test(%s) {", .nfTestLiteral(name, gstring = FALSE)),
           if (stub) c("", "        tag \"stub\"", "        options \"-stub\""),
           "",
           "        when {",

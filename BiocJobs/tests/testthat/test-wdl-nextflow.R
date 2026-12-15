@@ -179,6 +179,17 @@ test_that("nf-test values escape quotes, backslashes and dollars", {
     expect_identical(BiocJobs:::.nfTestLiteral("$x"), "'\\$x'")
 })
 
+test_that("has_text assertions use plain Groovy escaping", {
+    spec <- toy_spec_list()
+    spec$tests[[1L]]$outputs$normalized <- list(has_text = "it's a\\b $x")
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    writeNextflowModule(as_job(spec), dir, image = "x/y:1")
+    nft <- paste(readLines(file.path(dir, "tests", "main.nf.test")),
+                 collapse = "\n")
+    ## The then { } block is not a GString: one level of escaping only.
+    expect_match(nft, ".text.contains('it\\'s a\\\\b $x')", fixed = TRUE)
+})
+
 test_that("a job without tests still gets a stub test", {
     spec <- toy_spec_list()
     spec$tests <- NULL
