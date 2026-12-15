@@ -189,6 +189,12 @@ test_that("writeNextflowModule writes the bare form of a URL DOI", {
         expect_identical(meta$tools[[1L]][[1L]]$doi,
                          "10.1186/s13059-014-0550-8")
     }
+    ## The first citation that has a DOI, not only the first citation.
+    spec$citations <- list(list(bibtex = "@misc{x, title = {X}}"),
+                           list(doi = "10.1000/182"))
+    writeNextflowModule(as_job(spec), dir, image = "x/y:1")
+    meta <- yaml::read_yaml(file.path(dir, "meta.yml"))
+    expect_identical(meta$tools[[1L]][[1L]]$doi, "10.1000/182")
 })
 
 test_that("writeNextflowModule handles a job without inputs or options", {
