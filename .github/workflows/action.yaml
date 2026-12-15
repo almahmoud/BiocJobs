@@ -49,7 +49,9 @@ jobs:
           for f in manifest.json toy-normalize/toy-normalize.xml \
                    toy-normalize/toy-normalize.tes.json \
                    toy-normalize/nextflow/main.nf toy-normalize/nextflow/meta.yml \
-                   toy-normalize/nextflow/README.md toy-normalize/toy-normalize.wdl \
+                   toy-normalize/nextflow/README.md \
+                   toy-normalize/nextflow/tests/main.nf.test \
+                   toy-normalize/toy-normalize.wdl \
                    toy-normalize/toy-normalize.sub \
                    toy-normalize/toy-normalize.k8s.yaml; do
             test -f "$WRAPPERS/$f" || { echo "::error::missing $f"; exit 1; }

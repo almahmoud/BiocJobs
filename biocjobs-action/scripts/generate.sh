@@ -110,8 +110,8 @@ for i in "${!names[@]}"; do
         cli "$target" "$pkg" "$job" --out "$out/$job/$job.$ext" \
             ${flags[@]+"${flags[@]}"}
     done
-    # A module directory (main.nf, meta.yml, README.md), as the Nextflow
-    # module registry expects.
+    # A module directory (main.nf, meta.yml, README.md, tests/), as the
+    # Nextflow module registry expects.
     cli nextflow "$pkg" "$job" --dir "$out/$job/nextflow" \
         ${flags[@]+"${flags[@]}"}
     echo "::endgroup::"
