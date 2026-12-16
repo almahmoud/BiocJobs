@@ -162,11 +162,14 @@ wdlTask <- function(job, image = NULL, file = NULL) {
     opt_flag <- function(o) {
         v <- .wdlVar(o$name)
         if (.optionalNoDefault(o)) {
+            ## select_first() gives the non-optional type that sub() and
+            ## `if` require.
+            s <- sprintf("select_first([%s])", v)
             val <- switch(
                 o$type,
-                integer = v,
-                boolean = sprintf("(if %s then \"true\" else \"false\")", v),
-                sprintf("\"'\" + %s + \"'\"", .wdlSubExpr(v)))
+                integer = s,
+                boolean = sprintf("(if %s then \"true\" else \"false\")", s),
+                sprintf("\"'\" + %s + \"'\"", .wdlSubExpr(s)))
             return(sprintf(
                 "    ~{if defined(%s) then \"--%s \" + %s else \"\"} \\",
                 v, o$name, val))

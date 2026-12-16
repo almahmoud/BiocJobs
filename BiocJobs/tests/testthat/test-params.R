@@ -140,6 +140,8 @@ test_that("generators leave unset optional options out of the command", {
     expect_match(wdl, "String? tag", fixed = TRUE)
     expect_match(wdl, "Int? top_n", fixed = TRUE)
     expect_match(wdl, "if defined(tag) then \"--tag \"", fixed = TRUE)
+    expect_match(wdl, "sub(select_first([tag])", fixed = TRUE)
+    expect_match(wdl, "(if select_first([flag]) then", fixed = TRUE)
 
     nf <- nextflowModule(job)
     expect_match(nf, "def tag_arg = (tag != null) ?", fixed = TRUE)
