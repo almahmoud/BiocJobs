@@ -119,7 +119,9 @@ nextflowModule <- function(job, image = NULL, file = NULL,
                            if (is.logical(e$default))
                                tolower(as.character(e$default))
                            else e$default),
-                if (isTRUE(e$required)) "required")
+                if (isTRUE(e$required)) "required"
+                else if (.optionalNoDefault(e))
+                    "optional; [] or '' leaves it unset")
             paste(extras, collapse = "; ")
         } else {
             e$format
@@ -156,8 +158,17 @@ nextflowModule <- function(job, image = NULL, file = NULL,
         sprintf("Rscript -e '%s' \\\\", .execExpr(job)),
         vapply(job$inputs, function(e)
             sprintf("    --%s %s \\\\", e$name, .nfSquote(.nfVar(e$name))), ""),
-        vapply(job$options, function(o)
-            sprintf("    --%s %s \\\\", o$name, .nfSquote(.nfVar(o$name))), ""),
+        vapply(job$options, function(o) {
+            v <- .nfVar(o$name)
+            flag <- sprintf("--%s %s", o$name, .nfSquote(v))
+            ## Process inputs cannot be null, so [] or '' leaves an optional
+            ## option unset.
+            if (.optionalNoDefault(o))
+                sprintf("    ${%s in [null, '', []] ? '' : \"%s\"} \\\\",
+                        v, flag)
+            else
+                sprintf("    %s \\\\", flag)
+        }, ""),
         vapply(job$outputs, function(e)
             sprintf("    --%s '%s' \\\\", e$name, out_file(e)), "")
     )

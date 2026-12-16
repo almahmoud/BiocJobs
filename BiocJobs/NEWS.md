@@ -16,6 +16,9 @@
   submit files (`htcondorSubmit()`) and Kubernetes `batch/v1` Jobs
   (`kubernetesJob()`, `writeKubernetesJob()`), plus a per-package job
   manifest (`jobManifest()`) for registry aggregation.
+* Options may be declared `required: false` without a `default`: they are
+  then optional, left off the generated commands when unset, and `NULL` in
+  `jobParams()`.
 * Nextflow modules stage input files under `inputs/` with their original
   names, so outputs cannot overwrite them.
 * `jobSkeleton()` scaffolds a new job declaration from a template.
