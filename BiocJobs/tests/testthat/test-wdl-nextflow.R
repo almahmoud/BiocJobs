@@ -68,8 +68,9 @@ test_that("generators sanitize illegal target identifiers", {
     spec$name <- "10x-demux"                    # leading digit
     spec$options[[length(spec$options) + 1L]] <- list(
         name = "in", type = "string", default = "x", label = "reserved word")
+    ## A Nextflow module name cannot start with a digit (see the
+    ## writeNextflowModule() refusals), so only the reserved word applies.
     nf <- .nextflowModule(as_job(spec), image = "x/y:1")
-    expect_match(nf, "process JOB_10X_DEMUX", fixed = TRUE)  # prefixed
     expect_match(nf, "val in_", fixed = TRUE)               # mangled var
     expect_match(nf, "--in ", fixed = TRUE)                 # flag stays literal
 
@@ -163,10 +164,15 @@ test_that("writeNextflowModule rejects what the registry schema would", {
     spec <- toy_spec_list()
     spec$name <- "toy.norm"
     expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
-                 "job 'toy.norm'.*no '\\.'")
-    expect_error(writeNextflowModule(toy_job(), dir, image = "x/y:1",
-                                     namespace = "my lab"),
-                 "namespace 'my lab'")
+                 "job 'toy.norm': a Nextflow module name must start")
+    ## A valid job name that `include { X } from 'ns/name'` still rejects.
+    spec$name <- "10x-demux"
+    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                 "job '10x-demux': a Nextflow module name", fixed = TRUE)
+    for (ns in c("my lab", "MyLab", ".lab", "-lab"))
+        expect_error(writeNextflowModule(toy_job(), dir, image = "x/y:1",
+                                         namespace = ns),
+                     sprintf("namespace '%s'", ns), fixed = TRUE)
     spec <- toy_spec_list()
     spec$citations <- list(list(doi = "https://example.org/paper"))
     expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),

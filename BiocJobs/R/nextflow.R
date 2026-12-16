@@ -9,12 +9,10 @@
 ## and a stub block makes the module testable with `nextflow run -stub` in
 ## environments without R.
 
-.nextflowProcessName <- function(job) {
-    name <- toupper(gsub("[^A-Za-z0-9_]", "_", as.character(job$name)))
-    if (!grepl("^[A-Za-z]", name))    # a leading digit is not a legal name
-        name <- paste0("JOB_", name)
-    name
-}
+## writeNextflowModule() admits only names that start with a letter, so the
+## result is a legal process name.
+.nextflowProcessName <- function(job)
+    toupper(gsub("[^A-Za-z0-9_]", "_", as.character(job$name)))
 
 ## Groovy reserved words that would be illegal as a process input variable.
 .NF_RESERVED <- c("as", "assert", "break", "case", "catch", "class", "const",
@@ -301,10 +299,11 @@
 #' e.g. `counts.tsv`, whatever their original file names.
 #'
 #' The module is named `<namespace>/<job name>`. Its version, description
-#' and license come from the job specification. A job whose name contains
-#' `.`, whose version is not `MAJOR.MINOR.PATCH` or whose citation DOI is
-#' not of the form `10.NNNN/suffix` is refused with an error before any
-#' file is written, as the registry would refuse it.
+#' and license come from the job specification. A job whose name does not
+#' start with a lowercase letter or contains `.`, whose version is not
+#' `MAJOR.MINOR.PATCH` or whose citation DOI is not of the form
+#' `10.NNNN/suffix` is refused with an error before any file is written, as
+#' the registry or a pipeline including the module would refuse it.
 #'
 #' @param job A `BiocJob` object, or path to a job YAML file.
 #' @param image Container image; defaults to the job's `container` field,
@@ -335,14 +334,18 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     if (is.character(job))
         job <- readJob(job)
     stopifnot(inherits(job, "BiocJob"))
-    ## The registry schema (nextflow-io/schemas, module/v1) is stricter
-    ## than validateJob(): reject what `nextflow module validate` would.
-    if (!grepl("^[a-zA-Z0-9_-]+$", job$name))
-        stop("job '", job$name, "': a Nextflow module name allows only ",
-             "letters, digits, '_' and '-' (no '.')", call. = FALSE)
-    if (!grepl("^[a-zA-Z0-9._-]+$", namespace))
-        stop("namespace '", namespace, "': a Nextflow module namespace ",
-             "allows only letters, digits, '.', '_' and '-'", call. = FALSE)
+    ## The registry schema (nextflow-io/schemas, module/v1) and the
+    ## `include { X } from '<namespace>/<name>'` reference are stricter than
+    ## validateJob(): reject what `nextflow module validate` or a pipeline
+    ## including the module would.
+    if (!grepl("^[a-z][a-z0-9_-]*$", job$name))
+        stop("job '", job$name, "': a Nextflow module name must start with ",
+             "a lowercase letter and contain only lowercase letters, ",
+             "digits, '_' and '-'", call. = FALSE)
+    if (!grepl("^[a-z0-9][a-z0-9._-]*$", namespace))
+        stop("namespace '", namespace, "': a Nextflow module namespace must ",
+             "start with a lowercase letter or digit and contain only ",
+             "lowercase letters, digits, '.', '_' and '-'", call. = FALSE)
     doi <- .nfDoi(job)
     if (!is.null(doi) && !grepl("^10\\.[0-9]{4,9}/[^,]+$", doi))
         stop("job '", job$name, "': citation DOI '", doi, "' is not of ",

@@ -22,8 +22,9 @@
   `nextflow module validate` and can be published to the Nextflow module
   registry. They strip a `https://doi.org/` or `doi:` prefix from the
   citation DOI, and stop on a job version that is not
-  `MAJOR.MINOR.PATCH`, a job name containing `.`, an invalid namespace
-  or a DOI not of the form `10.NNNN/suffix`, which the registry rejects.
+  `MAJOR.MINOR.PATCH`, a job name that does not start with a lowercase
+  letter or contains `.`, an invalid namespace or a DOI not of the form
+  `10.NNNN/suffix`, which the registry or a pipeline's `include` rejects.
 * Breaking: the module directory is the only Nextflow output.
   `nextflowModule()` is no longer exported, `biocjobsCLI() nextflow`
   requires `--dir` and no longer accepts `--out`, and the GitHub Action

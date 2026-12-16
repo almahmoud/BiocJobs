@@ -48,10 +48,11 @@ process, and the process \code{tag} is \verb{$\{meta.id\}}. Input files are stag
 e.g. \code{counts.tsv}, whatever their original file names.
 
 The module is named \verb{<namespace>/<job name>}. Its version, description
-and license come from the job specification. A job whose name contains
-\code{.}, whose version is not \code{MAJOR.MINOR.PATCH} or whose citation DOI is
-not of the form \verb{10.NNNN/suffix} is refused with an error before any
-file is written, as the registry would refuse it.
+and license come from the job specification. A job whose name does not
+start with a lowercase letter or contains \code{.}, whose version is not
+\code{MAJOR.MINOR.PATCH} or whose citation DOI is not of the form
+\verb{10.NNNN/suffix} is refused with an error before any file is written, as
+the registry or a pipeline including the module would refuse it.
 }
 \examples{
 toy <- system.file("examples", "toy", package = "BiocJobs")
