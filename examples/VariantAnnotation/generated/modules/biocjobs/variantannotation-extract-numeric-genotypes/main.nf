@@ -4,7 +4,7 @@
 
 process VARIANTANNOTATION_EXTRACT_NUMERIC_GENOTYPES {
     tag "${meta.id}"
-    container 'bioconductor/bioconductor_docker:RELEASE_3_23'
+    container 'bioconductor/bioconductor_docker:RELEASE_3_25'
     cpus 1
     memory '16 GB'
     disk '10 GB'

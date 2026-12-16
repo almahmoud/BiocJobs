@@ -34,7 +34,7 @@ test_that("required options have no WDL default; optional inputs guarded", {
 })
 
 test_that("nextflowModule renders a complete process", {
-    text <- nextflowModule(toy_job(), image = "example/image:1")
+    text <- .nextflowModule(toy_job(), image = "example/image:1")
     expect_match(text, "process TOY_NORMALIZE \\{")
     expect_match(text, "container 'example/image:1'", fixed = TRUE)
     ## nf-core style: file inputs in one meta-led tuple, outputs carry meta.
@@ -56,14 +56,10 @@ test_that("nextflowModule renders a complete process", {
     expect_match(text, "touch 'normalized.tsv'", fixed = TRUE)
 })
 
-test_that("generator files round-trip through the CLI", {
-    dir <- tempfile("gen_")
-    dir.create(dir)
-    nf <- file.path(dir, "toy.nf")
-    wdl <- file.path(dir, "toy.wdl")
-    nextflowModule(toy_job(), file = nf)
+test_that("wdlTask writes its file", {
+    wdl <- tempfile(fileext = ".wdl")
     wdlTask(toy_job(), file = wdl)
-    expect_true(all(file.exists(nf, wdl)))
+    expect_true(file.exists(wdl))
     expect_match(readLines(wdl)[1], "version 1.0", fixed = TRUE)
 })
 
@@ -72,7 +68,7 @@ test_that("generators sanitize illegal target identifiers", {
     spec$name <- "10x-demux"                    # leading digit
     spec$options[[length(spec$options) + 1L]] <- list(
         name = "in", type = "string", default = "x", label = "reserved word")
-    nf <- nextflowModule(as_job(spec), image = "x/y:1")
+    nf <- .nextflowModule(as_job(spec), image = "x/y:1")
     expect_match(nf, "process JOB_10X_DEMUX", fixed = TRUE)  # prefixed
     expect_match(nf, "val in_", fixed = TRUE)               # mangled var
     expect_match(nf, "--in ", fixed = TRUE)                 # flag stays literal
@@ -95,7 +91,7 @@ test_that("WDL escapes shell metacharacters and placeholder introducers", {
 })
 
 test_that("meta = FALSE emits plain paths and tags the first input file", {
-    text <- nextflowModule(toy_job(), image = "x/y:1", meta = FALSE)
+    text <- .nextflowModule(toy_job(), image = "x/y:1", meta = FALSE)
     expect_match(text, "path matrix, name: 'matrix.tsv'", fixed = TRUE)
     expect_match(text, "path 'normalized.tsv', emit: normalized", fixed = TRUE)
     expect_match(text, "tag \"${matrix.name}\"", fixed = TRUE)
@@ -105,11 +101,11 @@ test_that("meta = FALSE emits plain paths and tags the first input file", {
 test_that("a job with no file inputs still tags and declares meta", {
     spec <- toy_spec_list()
     spec$inputs <- list()
-    text <- nextflowModule(as_job(spec), image = "x/y:1")
+    text <- .nextflowModule(as_job(spec), image = "x/y:1")
     expect_match(text, "tuple val(meta)", fixed = TRUE)
     expect_match(text, "tag \"${meta.id}\"", fixed = TRUE)
     ## Without meta there is no file to name, so fall back to the job name.
-    plain <- nextflowModule(as_job(spec), image = "x/y:1", meta = FALSE)
+    plain <- .nextflowModule(as_job(spec), image = "x/y:1", meta = FALSE)
     expect_match(plain, "tag \"toy-normalize\"", fixed = TRUE)
 })
 
@@ -117,7 +113,7 @@ test_that("a parameter named meta does not collide with the meta map", {
     spec <- toy_spec_list()
     spec$options[[length(spec$options) + 1L]] <- list(
         name = "meta", type = "string", default = "x", label = "Meta")
-    text <- nextflowModule(as_job(spec), image = "x/y:1")
+    text <- .nextflowModule(as_job(spec), image = "x/y:1")
     expect_match(text, "val meta_", fixed = TRUE)   # mangled variable
     expect_match(text, "--meta ", fixed = TRUE)     # flag stays literal
 })
@@ -128,7 +124,7 @@ test_that("writeNextflowModule writes the registry module layout", {
     expect_setequal(list.files(dir), c("main.nf", "meta.yml", "README.md"))
     expect_identical(paste(readLines(file.path(dir, "main.nf")),
                            collapse = "\n"),
-                     nextflowModule(toy_job(), image = "x/y:1"))
+                     .nextflowModule(toy_job(), image = "x/y:1"))
     meta <- yaml::read_yaml(file.path(dir, "meta.yml"))
     expect_identical(meta$name, "biocjobs/toy-normalize")
     expect_identical(meta$version, "1.0.0")
@@ -164,8 +160,6 @@ test_that("writeNextflowModule rejects what the registry schema would", {
     spec$version <- "1"
     expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
                  "version '1' is not semantic")
-    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
-                 class = "biocjobs_registry_refusal")
     spec <- toy_spec_list()
     spec$name <- "toy.norm"
     expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),

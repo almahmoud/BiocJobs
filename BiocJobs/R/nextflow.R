@@ -41,62 +41,13 @@
            dq, sq, dq, ", ", dq, sq, bs, bs, sq, sq, dq, ")}", sq)
 }
 
-#' Generate a Nextflow DSL2 module from a job
-#'
-#' Produces a self-contained Nextflow module file with one process.
-#' Options become `val` inputs (pass `params.<name>`-style values, or
-#' channel values from the calling workflow), and a `stub` block is
-#' included so pipelines can be smoke-tested with `-stub-run`.
-#'
-#' By default the module follows the nf-core convention: the job's
-#' file inputs travel together in one `tuple val(meta), path(...)`
-#' input led by a `meta` map, every output is emitted as
-#' `tuple val(meta), path(...)` so that map flows on to the next
-#' process, and the process `tag` is `${meta.id}`.
-#' Input files are staged (symlinked) into the work directory as
-#' `<input name>.<format extension>`, e.g. `counts.tsv`, whatever their
-#' original file names.
-#' Passing `meta = FALSE` emits plain `path` inputs and tags with the
-#' first input file's name instead, for pipelines without meta maps.
-#'
-#' @param job A `BiocJob` object, or path to a job YAML file.
-#' @param image Container image; defaults to the job's `container` field,
-#'   then to the current Bioconductor docker image.
-#' @param file Optional path; when supplied the module text is written
-#'   there.
-#' @param meta Emit nf-core style `meta` maps (default `TRUE`).
-#' @return The module text as a character scalar, invisibly when `file` is
-#'   given.
-#' @examples
-#' toy <- system.file("examples", "toy", package = "BiocJobs")
-#' job <- readJob(file.path(toy, "inst", "biocjobs", "toy-normalize.yaml"))
-#'
-#' nf <- nextflowModule(job)
-#'
-#' ## The process header: resource directives and container come from the
-#' ## specification, file inputs become `path`, options become `val`.
-#' lines <- strsplit(nf, "\n", fixed = TRUE)[[1]]
-#' cat(head(lines, 20), sep = "\n")
-#'
-#' ## Outputs are emitted under their declared names, so a calling
-#' ## workflow refers to them as TOY_NORMALIZE.out.normalized, and carry the
-#' ## meta map through to the next process.
-#' grep("emit:", lines, value = TRUE)
-#'
-#' ## The tag identifies the unit of work, not the process.
-#' grep("tag ", lines, value = TRUE)
-#'
-#' ## Pipelines that do not use meta maps can opt out.
-#' plain <- strsplit(nextflowModule(job, meta = FALSE), "\n", fixed = TRUE)[[1]]
-#' grep("tag |path matrix", plain, value = TRUE)
-#'
-#' ## Written straight into a pipeline's modules/ directory.
-#' path <- file.path(tempdir(), "toy_normalize.nf")
-#' nextflowModule(job, file = path)
-#' basename(path)
-#' @export
-nextflowModule <- function(job, image = NULL, file = NULL,
-                           meta = TRUE) {
+## The main.nf of a module directory: one process. Options become `val`
+## inputs, and a `stub` block lets pipelines smoke-test with `-stub-run`.
+## With `meta` (the nf-core convention) the file inputs travel in one
+## `tuple val(meta), path(...)` input, every output is emitted as
+## `tuple val(meta), path(...)`, and the tag is `${meta.id}`; without it,
+## inputs are plain `path`s and the tag is the first input file's name.
+.nextflowModule <- function(job, image = NULL, meta = TRUE) {
     if (is.character(job))
         job <- readJob(job)
     stopifnot(inherits(job, "BiocJob"))
@@ -217,11 +168,6 @@ nextflowModule <- function(job, image = NULL, file = NULL,
         "    \"\"\"",
         "}"
     ), collapse = "\n")
-
-    if (is.null(file))
-        return(text)
-    writeLines(text, file)
-    invisible(text)
 }
 
 ## meta.yml parameter types (the registry schema's vocabulary) for each
@@ -335,25 +281,36 @@ nextflowModule <- function(job, image = NULL, file = NULL,
     ), collapse = "\n")
 }
 
-## Signal that the Nextflow module registry would refuse a module: a
-## classed error, so callers such as biocjobsCLI() can tell it apart from
-## other failures.
-.registryRefusal <- function(...)
-    stop(structure(class = c("biocjobs_registry_refusal", "error",
-                             "condition"),
-                   list(message = paste0(...), call = NULL)))
-
 #' Write a Nextflow module directory from a job
 #'
 #' Writes the module layout that `nextflow module create` produces and the
-#' Nextflow module registry accepts: `main.nf` (from [nextflowModule()]),
-#' a `meta.yml` describing the module, its inputs and its outputs, and a
+#' Nextflow module registry accepts: `main.nf` with one DSL2 process, a
+#' `meta.yml` describing the module, its inputs and its outputs, and a
 #' `README.md`. Check the result with `nextflow module validate <dir>`.
 #'
-#' The module is named `<namespace>/<job name>`. Its version, description
-#' and license come from the job specification.
+#' The process runs the job's script with the same
+#' `Rscript -e 'BiocJobs::execJob(...)'` command as every other target.
+#' Options become `val` inputs, and a `stub` block lets pipelines be
+#' smoke-tested with `-stub-run`. By default the module follows the
+#' nf-core convention: the job's file inputs travel together in one
+#' `tuple val(meta), path(...)` input led by a `meta` map, every output is
+#' emitted as `tuple val(meta), path(...)` so that map flows on to the next
+#' process, and the process `tag` is `${meta.id}`. Input files are staged
+#' (symlinked) into the work directory as `<input name>.<format extension>`,
+#' e.g. `counts.tsv`, whatever their original file names.
 #'
-#' @inheritParams nextflowModule
+#' The module is named `<namespace>/<job name>`. Its version, description
+#' and license come from the job specification. A job whose name contains
+#' `.`, whose version is not `MAJOR.MINOR.PATCH` or whose citation DOI is
+#' not of the form `10.NNNN/suffix` is refused with an error before any
+#' file is written, as the registry would refuse it.
+#'
+#' @param job A `BiocJob` object, or path to a job YAML file.
+#' @param image Container image; defaults to the job's `container` field,
+#'   then to the current Bioconductor docker image.
+#' @param meta Emit nf-core style `meta` maps (default `TRUE`). Pass
+#'   `FALSE` for plain `path` inputs and a tag from the first input file's
+#'   name, for pipelines without meta maps.
 #' @param dir Directory to write the module into; created if missing.
 #' @param namespace Registry namespace the module is named under.
 #' @return `dir`, invisibly.
@@ -365,6 +322,12 @@ nextflowModule <- function(job, image = NULL, file = NULL,
 #' writeNextflowModule(job, dir)
 #' list.files(dir)
 #' cat(head(readLines(file.path(dir, "meta.yml")), 12), sep = "\n")
+#'
+#' ## The process: resource directives and container come from the
+#' ## specification, file inputs become `path`, options become `val`, and
+#' ## outputs are emitted under their declared names with the meta map.
+#' nf <- readLines(file.path(dir, "main.nf"))
+#' grep("process |container |tag |path|emit:", nf, value = TRUE)
 #' @export
 writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
                                 namespace = "biocjobs") {
@@ -374,24 +337,24 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     ## The registry schema (nextflow-io/schemas, module/v1) is stricter
     ## than validateJob(): reject what `nextflow module validate` would.
     if (!grepl("^[a-zA-Z0-9_-]+$", job$name))
-        .registryRefusal("job '", job$name, "': a Nextflow module name allows only ",
-             "letters, digits, '_' and '-' (no '.')")
+        stop("job '", job$name, "': a Nextflow module name allows only ",
+             "letters, digits, '_' and '-' (no '.')", call. = FALSE)
     if (!grepl("^[a-zA-Z0-9._-]+$", namespace))
-        .registryRefusal("namespace '", namespace, "': a Nextflow module namespace ",
-             "allows only letters, digits, '.', '_' and '-'")
+        stop("namespace '", namespace, "': a Nextflow module namespace ",
+             "allows only letters, digits, '.', '_' and '-'", call. = FALSE)
     doi <- .nfDoi(job)
     if (!is.null(doi) && !grepl("^10\\.[0-9]{4,9}/[^,]+$", doi))
-        .registryRefusal("job '", job$name, "': citation DOI '", doi, "' is not of ",
-             "the form '10.NNNN/suffix'")
+        stop("job '", job$name, "': citation DOI '", doi, "' is not of ",
+             "the form '10.NNNN/suffix'", call. = FALSE)
     version <- as.character(job$version %||% "0.1.0")
     if (!grepl("^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9_.-]+)?$", version))
-        .registryRefusal("job '", job$name, "': version '", version, "' is not ",
+        stop("job '", job$name, "': version '", version, "' is not ",
              "semantic (MAJOR.MINOR.PATCH, e.g. '1.0.0'); quote it in the ",
-             "YAML so it is not read as a number")
+             "YAML so it is not read as a number", call. = FALSE)
     image <- image %||% job$container %||% .defaultContainer()
     dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-    nextflowModule(job, image = image, meta = meta,
-                   file = file.path(dir, "main.nf"))
+    writeLines(.nextflowModule(job, image = image, meta = meta),
+               file.path(dir, "main.nf"))
     header <- sprintf(paste0("# Generated by BiocJobs %s from the '%s' job ",
                              "of Bioconductor package %s. Do not edit."),
                       .biocjobsVersion(), job$name, job$package)

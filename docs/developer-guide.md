@@ -415,7 +415,7 @@ map flows on to the next process, and the process `tag` is `${meta.id}`.
 Use it like any module:
 
 ```nextflow
-include { MY_ANALYSIS } from './modules/my_analysis.nf'
+include { MY_ANALYSIS } from 'biocjobs/my-analysis'
 
 workflow {
     ch = channel.of([ [id: 'sample1'], file(params.input1) ])
@@ -425,8 +425,8 @@ workflow {
 ```
 
 Pipelines that do not use meta maps can opt out with
-`nextflowModule(job, meta = FALSE)`, which emits plain `path` inputs and
-tags with the first input file's name instead.
+`writeNextflowModule(job, dir, meta = FALSE)`, which emits plain `path`
+inputs and tags with the first input file's name instead.
 
 `nextflow --dir DIR` (or `writeNextflowModule()`) writes the module in the
 layout `nextflow module create` produces: `main.nf`, a `meta.yml` that
