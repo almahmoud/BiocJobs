@@ -81,6 +81,13 @@ test_that("validateJob catches structural errors", {
     expect_match(paste(errors_of(spec), collapse = "; "),
                  "'default', 'required: true' or 'required: false'")
 
+    ## A quoted "false" is not a boolean.
+    spec <- toy_spec_list()
+    spec$options[[3L]]$default <- NULL
+    spec$options[[3L]]$required <- "false"
+    expect_match(paste(errors_of(spec), collapse = "; "),
+                 "'required' must be true or false", fixed = TRUE)
+
     spec <- toy_spec_list()
     spec$resources$cpus <- -2
     expect_match(paste(errors_of(spec), collapse = "; "),
