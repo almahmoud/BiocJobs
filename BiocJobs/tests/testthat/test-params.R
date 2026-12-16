@@ -144,8 +144,8 @@ test_that("generators leave unset optional options out of the command", {
     expect_match(wdl, "(if select_first([flag]) then", fixed = TRUE)
 
     nf <- nextflowModule(job)
-    expect_match(nf, "def tag_arg = (tag != null) ?", fixed = TRUE)
-    expect_match(nf, "${tag_arg}", fixed = TRUE)
+    expect_match(nf, "${tag in [null, '', []] ? '' : \"--tag '", fixed = TRUE)
+    expect_false(grepl("def ", nf, fixed = TRUE))
 
     gx <- paste(as.character(galaxyTool(job)), collapse = "\n")
     expect_match(gx, "#if str($tag) not in", fixed = TRUE)
