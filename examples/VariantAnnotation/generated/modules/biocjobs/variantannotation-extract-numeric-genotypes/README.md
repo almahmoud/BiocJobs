@@ -22,7 +22,7 @@ Inputs are positional: the files, then every option in the order `meta.yml` list
 
 ## Dependencies
 
-Runs in the container `bioconductor/bioconductor_docker:RELEASE_3_25`.
+Runs in the container `bioconductor/bioconductor_docker:RELEASE_3_23`.
 
 ## License
 
