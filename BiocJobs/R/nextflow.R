@@ -121,7 +121,8 @@ nextflowModule <- function(job, image = NULL, file = NULL,
                                tolower(as.character(e$default))
                            else e$default),
                 if (isTRUE(e$required)) "required"
-                else if (.optionalNoDefault(e)) "optional; null when unset")
+                else if (.optionalNoDefault(e))
+                    "optional; [] or '' leaves it unset")
             paste(extras, collapse = "; ")
         } else {
             e$format
@@ -153,26 +154,23 @@ nextflowModule <- function(job, image = NULL, file = NULL,
     options <- unlist(lapply(job$options, function(o)
         c(comment_for(o, "option"), sprintf("val %s", .nfVar(o$name)))))
 
-    ## Options without a default are passed only when the caller supplies a
-    ## value, so the flag is decided when the process runs.
-    opt_args <- unlist(lapply(job$options, function(o)
-        if (.optionalNoDefault(o))
-            sprintf("def %s_arg = (%s != null) ? \"--%s %s\" : ''",
-                    .nfVar(o$name), .nfVar(o$name), o$name,
-                    .nfSquote(.nfVar(o$name)))))
-
     ## Values are quoted with embedded single quotes escaped, so a path
     ## or option value containing a quote cannot break the shell.
     script <- c(
         sprintf("Rscript -e '%s' \\\\", .execExpr(job)),
         vapply(job$inputs, function(e)
             sprintf("    --%s %s \\\\", e$name, .nfSquote(.nfVar(e$name))), ""),
-        vapply(job$options, function(o)
+        vapply(job$options, function(o) {
+            v <- .nfVar(o$name)
+            flag <- sprintf("--%s %s", o$name, .nfSquote(v))
+            ## Process inputs cannot be null, so [] or '' leaves an optional
+            ## option unset.
             if (.optionalNoDefault(o))
-                sprintf("    ${%s_arg} \\\\", .nfVar(o$name))
+                sprintf("    ${%s in [null, '', []] ? '' : \"%s\"} \\\\",
+                        v, flag)
             else
-                sprintf("    --%s %s \\\\", o$name,
-                        .nfSquote(.nfVar(o$name))), ""),
+                sprintf("    %s \\\\", flag)
+        }, ""),
         vapply(job$outputs, function(e)
             sprintf("    --%s '%s' \\\\", e$name, out_file(e)), "")
     )
@@ -219,7 +217,6 @@ nextflowModule <- function(job, image = NULL, file = NULL,
         indent(outputs, 4),
         "",
         "    script:",
-        indent(opt_args, 4),
         "    \"\"\"",
         indent(script, 4),
         "    \"\"\"",
