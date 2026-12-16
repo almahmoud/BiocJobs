@@ -403,30 +403,32 @@ bootstrap disappears.
 
 ### Nextflow
 
-A DSL2 module: one `process`, options as `val` (annotated with
-types/defaults from the spec), outputs under stable `emit:` names, resource
-directives, and a `stub:` block so pipelines can be smoke-tested with
-`-stub-run` before touching real data.
+A DSL2 module: one `process` whose file inputs (`path`) and options (`val`,
+annotated with types/defaults from the spec) travel in one wide tuple
+input, outputs under stable `emit:` names, resource directives, and a
+`stub:` block so pipelines can be smoke-tested with `-stub-run` before
+touching real data. Input files keep their original names, and every value
+reaches the script single-quoted.
 
-By default the module follows the nf-core convention: all of the job's file
-inputs travel together in one `tuple val(meta), path(...)` input led by a
-`meta` map, each output is emitted as `tuple val(meta), path(...)` so the
-map flows on to the next process, and the process `tag` is `${meta.id}`.
-Use it like any module:
+By default the module follows the nf-core convention: the input tuple is
+led by a `meta` map (`tuple val(meta), path(...), val(...)`), each output is
+emitted as `tuple val(meta), path(...)` so the map flows on to the next
+process, and the process `tag` is `${meta.id}`. Use it like any module:
 
 ```nextflow
 include { MY_ANALYSIS } from 'biocjobs/my-analysis'
 
 workflow {
-    ch = channel.of([ [id: 'sample1'], file(params.input1) ])
-    MY_ANALYSIS(ch, 'fast', 0.05)          // options, in declared order
+    // meta, the files, then the options, in declared order
+    ch = channel.of([ [id: 'sample1'], file(params.input1), 'fast', 0.05 ])
+    MY_ANALYSIS(ch)
     MY_ANALYSIS.out.output1.view()         // [ [id:sample1], output1.tsv ]
 }
 ```
 
 Pipelines that do not use meta maps can opt out with
-`writeNextflowModule(job, dir, meta = FALSE)`, which emits plain `path`
-inputs and tags with the first input file's name instead.
+`writeNextflowModule(job, dir, meta = FALSE)`, which drops `meta` from the
+tuple and the outputs and tags with the first input file's name instead.
 
 `nextflow --dir DIR` (or `writeNextflowModule()`) writes the module in the
 layout `nextflow module create` produces: `main.nf`, a `meta.yml` that
@@ -438,9 +440,9 @@ registry with `nextflow module publish`, and a pipeline can then install it
 with `nextflow module install biocjobs/<job name>`.
 
 Two things to know about the generated module: process inputs are
-**positional** (Nextflow has no named process-input syntax), so the calling
-workflow must pass the file inputs and then every option, in the order they
-appear in the specification. Reordering options in a future spec version
+**positional** (Nextflow has no named process-input syntax), so each tuple
+the calling workflow passes holds the file inputs and then every option, in
+the order they appear in the specification. Reordering options in a future spec version
 changes the call signature, so bump the job `version:` when you do.  Each
 option is a required `val` with no in-module default (its spec default is
 shown in a comment); supply all of them, typically wired to `params.*` in

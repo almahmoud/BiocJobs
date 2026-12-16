@@ -15,7 +15,7 @@ process VARIANTANNOTATION_EXTRACT_NUMERIC_GENOTYPES {
     // index: TBI tabix index for VCF (tbi)
     // bed: BED file of regions to include (bed)
     // samples: File listing samples to include (txt)
-    tuple val(meta), path(vcf, name: 'vcf.vcf.bgz'), path(index, name: 'index.tbi'), path(bed, name: 'bed.bed'), path(samples, name: 'samples.txt')
+    tuple val(meta), path(vcf), path(index), path(bed), path(samples)
 
     output:
     tuple val(meta), path('numeric_genotypes.tsv.gz'), emit: numeric_genotypes
@@ -23,10 +23,10 @@ process VARIANTANNOTATION_EXTRACT_NUMERIC_GENOTYPES {
     script:
     """
     Rscript -e 'BiocJobs::execJob("VariantAnnotation", "variantannotation-extract-numeric-genotypes")' \\
-        --vcf '${(vcf as String).replace("'", "'\\''")}' \\
-        --index '${(index as String).replace("'", "'\\''")}' \\
-        --bed '${(bed as String).replace("'", "'\\''")}' \\
-        --samples '${(samples as String).replace("'", "'\\''")}' \\
+        --vcf '${vcf}' \\
+        --index '${index}' \\
+        --bed '${bed}' \\
+        --samples '${samples}' \\
         --numeric_genotypes 'numeric_genotypes.tsv.gz'
     """
 

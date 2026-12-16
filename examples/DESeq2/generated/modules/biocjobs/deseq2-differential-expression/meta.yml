@@ -30,48 +30,48 @@ input:
         identifiers matching the count matrix column names, one further column per
         covariate (e.g. condition, batch). Every variable used in the design formula
         must be a column of this table.'
-  - name: design
-    type: string
-    description: Design formula. R formula over sample table columns. Control for
-      covariates by putting them first; the tested variable comes last (e.g. "~ batch
-      + condition").
-  - name: contrast_factor
-    type: string
-    description: Factor to test. Sample table column containing the tested condition.
-  - name: contrast_numerator
-    type: string
-    description: Treatment level (numerator). Level of the tested factor whose effect
-      is reported.
-  - name: contrast_denominator
-    type: string
-    description: Reference level (denominator). Baseline level the treatment is compared
-      against.
-  - name: alpha
-    type: float
-    description: FDR threshold (alpha). Significance cutoff used to optimize independent
-      filtering. Set it to the adjusted p-value threshold you will actually use.
-  - name: shrinkage
-    type: string
-    description: Log2 fold change shrinkage. Shrinkage estimator applied to the reported
-      log2 fold changes; "apeglm" is the recommended default, "none" reports maximum
-      likelihood estimates.
-    enum:
-      - apeglm
-      - ashr
-      - normal
-      - none
-  - name: prefilter
-    type: boolean
-    description: Pre-filter low-count genes. Remove genes with insufficient counts
-      before testing.
-  - name: prefilter_min_count
-    type: integer
-    description: Pre-filter minimum count
-  - name: prefilter_min_samples
-    type: integer
-    description: 'Pre-filter minimum samples. Keep genes with at least the minimum
-      count in at least this many samples. 0 (default) means automatic: the size of
-      the smallest group of the tested factor.'
+    - name: design
+      type: string
+      description: Design formula. R formula over sample table columns. Control for
+        covariates by putting them first; the tested variable comes last (e.g. "~
+        batch + condition").
+    - name: contrast_factor
+      type: string
+      description: Factor to test. Sample table column containing the tested condition.
+    - name: contrast_numerator
+      type: string
+      description: Treatment level (numerator). Level of the tested factor whose effect
+        is reported.
+    - name: contrast_denominator
+      type: string
+      description: Reference level (denominator). Baseline level the treatment is
+        compared against.
+    - name: alpha
+      type: float
+      description: FDR threshold (alpha). Significance cutoff used to optimize independent
+        filtering. Set it to the adjusted p-value threshold you will actually use.
+    - name: shrinkage
+      type: string
+      description: Log2 fold change shrinkage. Shrinkage estimator applied to the
+        reported log2 fold changes; "apeglm" is the recommended default, "none" reports
+        maximum likelihood estimates.
+      enum:
+        - apeglm
+        - ashr
+        - normal
+        - none
+    - name: prefilter
+      type: boolean
+      description: Pre-filter low-count genes. Remove genes with insufficient counts
+        before testing.
+    - name: prefilter_min_count
+      type: integer
+      description: Pre-filter minimum count
+    - name: prefilter_min_samples
+      type: integer
+      description: 'Pre-filter minimum samples. Keep genes with at least the minimum
+        count in at least this many samples. 0 (default) means automatic: the size
+        of the smallest group of the tested factor.'
 output:
   - - name: meta
       type: map

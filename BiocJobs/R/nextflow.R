@@ -1,9 +1,9 @@
 ## Nextflow target.
 ##
 ## A job maps onto a DSL2 process in its own module file: declared file
-## inputs become a single nf-core style `tuple val(meta), path(...)` input,
-## options become `val` inputs, outputs are emitted under stable names
-## carrying `meta` through, and resources map to process directives.  The
+## inputs and options become a single nf-core style
+## `tuple val(meta), path(...), val(...)` input, outputs are emitted under
+## stable names carrying `meta` through, and resources map to process directives.  The
 ## script block runs the same self-locating
 ## `Rscript -e 'BiocJobs::execJob(...)'` command used by every other target,
 ## and a stub block makes the module testable with `nextflow run -stub` in
@@ -29,22 +29,13 @@
 .nfVar <- function(name)
     if (name %in% .NF_RESERVED) paste0(name, "_") else name
 
-## Escape a value for a bash single-quoted argument inside a Groovy string:
-## '${(value as String).replace("'", "'\\''")}'.
-.nfSquote <- function(var) {
-    sq <- "'"; dq <- '"'; bs <- "\\"
-    ## Groovy collapses \\' in a double-quoted string to ', so the
-    ## replacement needs a doubled backslash to survive as one \ at runtime.
-    paste0(sq, "${(", var, " as String).replace(",
-           dq, sq, dq, ", ", dq, sq, bs, bs, sq, sq, dq, ")}", sq)
-}
-
-## The main.nf of a module directory: one process. Options become `val`
-## inputs, and a `stub` block lets pipelines smoke-test with `-stub-run`.
-## With `meta` (the nf-core convention) the file inputs travel in one
-## `tuple val(meta), path(...)` input, every output is emitted as
-## `tuple val(meta), path(...)`, and the tag is `${meta.id}`; without it,
-## inputs are plain `path`s and the tag is the first input file's name.
+## The main.nf of a module directory: one process whose file inputs and
+## options travel in one tuple input, so each element of a channel carries
+## everything one run needs. A `stub` block lets pipelines smoke-test with
+## `-stub-run`. With `meta` (the nf-core convention) the tuple is led by
+## `val(meta)`, every output is emitted as `tuple val(meta), path(...)`, and
+## the tag is `${meta.id}`; without it, the tag is the first input file's
+## name.
 .nextflowModule <- function(job, image = NULL, meta = TRUE) {
     if (is.character(job))
         job <- readJob(job)
@@ -52,10 +43,6 @@
     image <- image %||% job$container %||% .defaultContainer()
     proc <- .nextflowProcessName(job)
     out_file <- function(e) .defaultFileName(e$name, e$format)
-    ## Inputs are staged under a fixed <option>.<format> name rather than
-    ## their original file name.
-    nf_path <- function(e, sep)
-        sprintf("path%s%s, name: '%s'", sep, .nfVar(e$name), out_file(e))
 
     comment_for <- function(e, kind) {
         note <- if (identical(kind, "option")) {
@@ -74,41 +61,36 @@
         } else {
             e$format
         }
-        sprintf("// %s (%s)", .oneline(e$label %||% e$name), note)
+        sprintf("// %s: %s (%s)", .nfVar(e$name),
+                .oneline(e$label %||% e$name), note)
     }
 
-    if (meta) {
-        in_comments <- c(
+    ## One tuple input: the meta map (when used), the files, then the
+    ## options, each element annotated on its own comment line.
+    parts <- c(if (meta) "val(meta)",
+               vapply(job$inputs, function(e)
+                   sprintf("path(%s)", .nfVar(e$name)), ""),
+               vapply(job$options, function(o)
+                   sprintf("val(%s)", .nfVar(o$name)), ""))
+    inputs <- c(
+        if (meta)
             "// meta: map identifying the unit of work; meta.id names the tag",
-            vapply(job$inputs, function(e)
-                sprintf("// %s: %s (%s)", .nfVar(e$name),
-                        .oneline(e$label %||% e$name), e$format), ""))
-        tuple_parts <- c("val(meta)",
-                         vapply(job$inputs, function(e)
-                             sprintf("path(%s, name: '%s')", .nfVar(e$name),
-                                     out_file(e)), ""))
-        inputs <- c(in_comments,
-                    paste0("tuple ", paste(tuple_parts, collapse = ", ")))
-        outputs <- vapply(job$outputs, function(e)
-            sprintf("tuple val(meta), path('%s'), emit: %s",
-                    out_file(e), e$name), "")
-    } else {
-        inputs <- unlist(lapply(job$inputs, function(e)
-            c(comment_for(e, "input"), nf_path(e, " "))))
-        outputs <- vapply(job$outputs, function(e)
-            sprintf("path '%s', emit: %s", out_file(e), e$name), "")
-    }
-    options <- unlist(lapply(job$options, function(o)
-        c(comment_for(o, "option"), sprintf("val %s", .nfVar(o$name)))))
+        vapply(job$inputs, comment_for, "", kind = "input"),
+        vapply(job$options, comment_for, "", kind = "option"),
+        if (length(parts) > 1L)
+            paste0("tuple ", paste(parts, collapse = ", "))
+        else sub("^(\\w+)\\((.*)\\)$", "\\1 \\2", parts))
+    outputs <- vapply(job$outputs, function(e)
+        sprintf(if (meta) "tuple val(meta), path('%s'), emit: %s"
+                else "path '%s', emit: %s", out_file(e), e$name), "")
 
-    ## Values are quoted with embedded single quotes escaped, so a path
-    ## or option value containing a quote cannot break the shell.
+    ## Values are single-quoted so spaces and shell metacharacters such as
+    ## `~` in a design formula reach the script intact. A value containing
+    ## a single quote is not supported.
     script <- c(
         sprintf("Rscript -e '%s' \\\\", .execExpr(job)),
-        vapply(job$inputs, function(e)
-            sprintf("    --%s %s \\\\", e$name, .nfSquote(.nfVar(e$name))), ""),
-        vapply(job$options, function(o)
-            sprintf("    --%s %s \\\\", o$name, .nfSquote(.nfVar(o$name))), ""),
+        vapply(c(job$inputs, job$options), function(e)
+            sprintf("    --%s '${%s}' \\\\", e$name, .nfVar(e$name)), ""),
         vapply(job$outputs, function(e)
             sprintf("    --%s '%s' \\\\", e$name, out_file(e)), "")
     )
@@ -150,7 +132,6 @@
         "",
         "    input:",
         indent(inputs, 4),
-        indent(options, 4),
         "",
         "    output:",
         indent(outputs, 4),
@@ -195,17 +176,19 @@
 ## The meta.yml of a module directory, as a list in the shape of the
 ## Nextflow module schema
 ## (https://github.com/nextflow-io/schemas, module/v1). Inputs and
-## outputs follow the process signature: the meta-led tuple is a nested
-## list, each option one entry.
+## outputs follow the process signature: the one input tuple (meta, files,
+## options) is a nested list.
 .nextflowMeta <- function(job, namespace, meta) {
     out_file <- function(e) .defaultFileName(e$name, e$format)
     meta_param <- list(
         name = "meta", type = "map",
         description = "Metadata map; meta.id identifies the unit of work")
-    files_in <- lapply(job$inputs, function(e)
-        .nfMetaParam(.nfVar(e$name), "file", e))
-    options <- lapply(job$options, function(o)
-        .nfMetaParam(.nfVar(o$name), .NF_META_TYPES[[o$type]], o))
+    tuple_in <- c(if (meta) list(meta_param),
+                  lapply(job$inputs, function(e)
+                      .nfMetaParam(.nfVar(e$name), "file", e)),
+                  lapply(job$options, function(o)
+                      .nfMetaParam(.nfVar(o$name), .NF_META_TYPES[[o$type]],
+                                   o)))
     outputs <- lapply(job$outputs, function(e) {
         p <- .nfMetaParam(e$name, "file", e, pattern = out_file(e))
         if (meta) list(meta_param, p) else p
@@ -221,9 +204,7 @@
         keywords = list("bioconductor", tolower(job$package)),
         license = job$license %||% "MIT",
         tools = list(structure(list(tool), names = job$package)),
-        input = c(if (meta) list(c(list(meta_param), files_in))
-                  else files_in,
-                  options),
+        input = if (length(tuple_in) > 1L) list(tuple_in) else tuple_in,
         output = outputs
     )
 }
@@ -232,15 +213,14 @@
 .nextflowReadme <- function(job, namespace, image, meta) {
     proc <- .nextflowProcessName(job)
     ref <- paste0(namespace, "/", job$name)
-    args <- c(if (meta)
-                  sprintf("[ [id: 'sample1'], %s ]",
-                          paste(vapply(job$inputs, function(e)
-                              sprintf("file(params.%s)", e$name), ""),
-                              collapse = ", "))
-              else vapply(job$inputs, function(e)
-                  sprintf("file(params.%s)", e$name), ""),
-              vapply(job$options, function(o)
-                  sprintf("params.%s", o$name), ""))
+    elems <- c(if (meta) "[id: 'sample1']",
+               vapply(job$inputs, function(e)
+                   sprintf("file(params.%s)", e$name), ""),
+               vapply(job$options, function(o)
+                   sprintf("params.%s", o$name), ""))
+    args <- if (length(elems) > 1L)
+        c("[", paste0("    ", elems, c(rep(",", length(elems) - 1L), "")), "]")
+    else elems
     paste(c(
         sprintf("# %s", ref),
         "",
@@ -261,14 +241,15 @@
         "",
         "workflow {",
         sprintf("    %s(", proc),
-        paste0("        ", args,
-               c(rep(",", max(length(args) - 1L, 0L)), "")),
+        paste0("        ", args),
         "    )",
         "}",
         "```",
         "",
-        paste0("Inputs are positional: the files, then every option in the ",
-               "order `meta.yml` lists them."),
+        paste0("The input is one tuple, its elements positional: ",
+               if (meta) "the meta map, ",
+               "the files, then every option, in the order `meta.yml` ",
+               "lists them."),
         "",
         "## Dependencies",
         "",
@@ -289,14 +270,15 @@
 #'
 #' The process runs the job's script with the same
 #' `Rscript -e 'BiocJobs::execJob(...)'` command as every other target.
-#' Options become `val` inputs, and a `stub` block lets pipelines be
+#' The job's file inputs and options travel together in one
+#' `tuple path(...), val(...)` input, so each channel element carries
+#' everything one run needs, and a `stub` block lets pipelines be
 #' smoke-tested with `-stub-run`. By default the module follows the
-#' nf-core convention: the job's file inputs travel together in one
-#' `tuple val(meta), path(...)` input led by a `meta` map, every output is
+#' nf-core convention: that tuple is led by a `meta` map, every output is
 #' emitted as `tuple val(meta), path(...)` so that map flows on to the next
-#' process, and the process `tag` is `${meta.id}`. Input files are staged
-#' (symlinked) into the work directory as `<input name>.<format extension>`,
-#' e.g. `counts.tsv`, whatever their original file names.
+#' process, and the process `tag` is `${meta.id}`. Input files keep their
+#' original names in the work directory, and every value is passed to the
+#' script in single quotes, so a value must not contain one.
 #'
 #' The module is named `<namespace>/<job name>`. Its version, description
 #' and license come from the job specification. A job whose name does not
@@ -309,8 +291,8 @@
 #' @param image Container image; defaults to the job's `container` field,
 #'   then to the current Bioconductor docker image.
 #' @param meta Emit nf-core style `meta` maps (default `TRUE`). Pass
-#'   `FALSE` for plain `path` inputs and a tag from the first input file's
-#'   name, for pipelines without meta maps.
+#'   `FALSE` for a tuple without `meta`, plain `path` outputs and a tag from
+#'   the first input file's name, for pipelines without meta maps.
 #' @param dir Directory to write the module into; created if missing.
 #' @param namespace Registry namespace the module is named under.
 #' @return `dir`, invisibly.
@@ -324,10 +306,11 @@
 #' cat(head(readLines(file.path(dir, "meta.yml")), 12), sep = "\n")
 #'
 #' ## The process: resource directives and container come from the
-#' ## specification, file inputs become `path`, options become `val`, and
-#' ## outputs are emitted under their declared names with the meta map.
+#' ## specification, file inputs (`path`) and options (`val`) form one
+#' ## tuple, and outputs are emitted under their declared names with the
+#' ## meta map.
 #' nf <- readLines(file.path(dir, "main.nf"))
-#' grep("process |container |tag |path|emit:", nf, value = TRUE)
+#' grep("process |container |tag |tuple|emit:", nf, value = TRUE)
 #' @export
 writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
                                 namespace = "biocjobs") {

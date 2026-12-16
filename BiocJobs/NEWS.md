@@ -30,8 +30,12 @@
   requires `--dir` and no longer accepts `--out`, and the GitHub Action
   writes each job's module to `<job>/nextflow/` instead of
   `<job>/<job>.nf`.
-* Nextflow modules stage each input file as `<input option>.<format>`
-  (via `name:`) instead of reusing its original file name.
+* Breaking: a Nextflow module takes one input tuple holding the meta map,
+  the files and every option (`tuple val(meta), path(counts), val(design),
+  ...`) instead of separate `val` inputs. Input files keep their original
+  names instead of being staged as `<input option>.<format>`, so index
+  files such as a `.tbi` beside its `.vcf.gz` pair up again, and values
+  reach the script as plain single-quoted `'${x}'`.
 * `jobSkeleton()` scaffolds a new job declaration from a template.
 * Command-line interface (`biocjobsCLI()`) exposing discovery, validation,
   local runs and every generator for use in automation.

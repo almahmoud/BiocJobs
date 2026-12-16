@@ -13,12 +13,18 @@ include { VARIANTANNOTATION_EXTRACT_NUMERIC_GENOTYPES } from 'biocjobs/variantan
 
 workflow {
     VARIANTANNOTATION_EXTRACT_NUMERIC_GENOTYPES(
-        [ [id: 'sample1'], file(params.vcf), file(params.index), file(params.bed), file(params.samples) ]
+        [
+            [id: 'sample1'],
+            file(params.vcf),
+            file(params.index),
+            file(params.bed),
+            file(params.samples)
+        ]
     )
 }
 ```
 
-Inputs are positional: the files, then every option in the order `meta.yml` lists them.
+The input is one tuple, its elements positional: the meta map, the files, then every option, in the order `meta.yml` lists them.
 
 ## Dependencies
 

@@ -37,15 +37,22 @@ test_that("nextflowModule renders a complete process", {
     text <- .nextflowModule(toy_job(), image = "example/image:1")
     expect_match(text, "process TOY_NORMALIZE \\{")
     expect_match(text, "container 'example/image:1'", fixed = TRUE)
-    ## nf-core style: file inputs in one meta-led tuple, outputs carry meta.
-    expect_match(text, "tuple val(meta), path(matrix, name: 'matrix.tsv')", fixed = TRUE)
-    expect_match(text, "val method", fixed = TRUE)
+    ## nf-core style: files and options in one meta-led tuple, outputs
+    ## carry meta. Files keep their own names (no `name:`).
+    expect_match(text, paste0("tuple val(meta), path(matrix), val(method), ",
+                              "val(center), val(pseudocount)\n"), fixed = TRUE)
+    expect_false(grepl("name:", text, fixed = TRUE))
+    expect_false(grepl("\n    val ", text))
+    expect_match(text, "// method: ", fixed = TRUE)    # per-element comment
     expect_match(text, "tuple val(meta), path('normalized.tsv'), emit: normalized",
                  fixed = TRUE)
     ## The tag names the unit of work, not the process.
     expect_match(text, "tag \"${meta.id}\"", fixed = TRUE)
     expect_false(grepl("tag \"toy-normalize\"", text, fixed = TRUE))
-    expect_match(text, "--matrix '${(matrix as String).replace(", fixed = TRUE)
+    ## Values are plain single-quoted references, no Groovy in the shell.
+    expect_match(text, "--matrix '${matrix}'", fixed = TRUE)
+    expect_match(text, "--method '${method}'", fixed = TRUE)
+    expect_false(grepl("replace(", text, fixed = TRUE))
     expect_match(text, "--normalized 'normalized.tsv'", fixed = TRUE)
     expect_match(text, "cpus 1", fixed = TRUE)
     expect_match(text, "memory '1 GB'", fixed = TRUE)
@@ -71,7 +78,7 @@ test_that("generators sanitize illegal target identifiers", {
     ## A Nextflow module name cannot start with a digit (see the
     ## writeNextflowModule() refusals), so only the reserved word applies.
     nf <- .nextflowModule(as_job(spec), image = "x/y:1")
-    expect_match(nf, "val in_", fixed = TRUE)               # mangled var
+    expect_match(nf, "val(in_)", fixed = TRUE)              # mangled var
     expect_match(nf, "--in ", fixed = TRUE)                 # flag stays literal
 
     wdl <- wdlTask(as_job(spec), image = "x/y:1")
@@ -93,7 +100,8 @@ test_that("WDL escapes shell metacharacters and placeholder introducers", {
 
 test_that("meta = FALSE emits plain paths and tags the first input file", {
     text <- .nextflowModule(toy_job(), image = "x/y:1", meta = FALSE)
-    expect_match(text, "path matrix, name: 'matrix.tsv'", fixed = TRUE)
+    expect_match(text, paste0("tuple path(matrix), val(method), val(center), ",
+                              "val(pseudocount)\n"), fixed = TRUE)
     expect_match(text, "path 'normalized.tsv', emit: normalized", fixed = TRUE)
     expect_match(text, "tag \"${matrix.name}\"", fixed = TRUE)
     expect_false(grepl("meta", text, fixed = TRUE))
@@ -115,7 +123,7 @@ test_that("a parameter named meta does not collide with the meta map", {
     spec$options[[length(spec$options) + 1L]] <- list(
         name = "meta", type = "string", default = "x", label = "Meta")
     text <- .nextflowModule(as_job(spec), image = "x/y:1")
-    expect_match(text, "val meta_", fixed = TRUE)   # mangled variable
+    expect_match(text, "val(meta_)", fixed = TRUE)  # mangled variable
     expect_match(text, "--meta ", fixed = TRUE)     # flag stays literal
 })
 
@@ -130,19 +138,22 @@ test_that("writeNextflowModule writes the registry module layout", {
     expect_identical(meta$name, "biocjobs/toy-normalize")
     expect_identical(meta$version, "1.0.0")
     expect_identical(meta$license, "MIT")
-    ## The file inputs form one meta-led tuple; each option follows it.
+    ## One input tuple, as in main.nf: meta, the files, then the options.
+    expect_length(meta$input, 1L)
     expect_identical(vapply(meta$input[[1L]], `[[`, "", "name"),
-                     c("meta", "matrix"))
-    expect_identical(vapply(meta$input[-1L], `[[`, "", "name"),
-                     c("method", "center", "pseudocount"))
-    expect_identical(vapply(meta$input[-1L], `[[`, "", "type"),
-                     c("string", "boolean", "float"))
-    expect_identical(unlist(meta$input[[2L]]$enum),
+                     c("meta", "matrix", "method", "center", "pseudocount"))
+    expect_identical(vapply(meta$input[[1L]], `[[`, "", "type"),
+                     c("map", "file", "string", "boolean", "float"))
+    expect_identical(unlist(meta$input[[1L]][[3L]]$enum),
                      c("log2", "zscore", "none"))
     expect_identical(meta$output[[1L]][[2L]]$pattern, "normalized.tsv")
     readme <- readLines(file.path(dir, "README.md"))
     expect_true(any(grepl("include { TOY_NORMALIZE } from",
                           readme, fixed = TRUE)))
+    ## The usage example passes the one tuple.
+    expect_true(any(grepl("^        \\[$", readme)))
+    expect_true(any(grepl("[id: 'sample1'],", readme, fixed = TRUE)))
+    expect_true(any(grepl("params.pseudocount$", readme)))
 })
 
 test_that("writeNextflowModule follows meta = FALSE and the namespace", {
@@ -151,7 +162,8 @@ test_that("writeNextflowModule follows meta = FALSE and the namespace", {
                         namespace = "mylab")
     meta <- yaml::read_yaml(file.path(dir, "meta.yml"))
     expect_identical(meta$name, "mylab/toy-normalize")
-    expect_identical(meta$input[[1L]]$name, "matrix")
+    expect_identical(vapply(meta$input[[1L]], `[[`, "", "name"),
+                     c("matrix", "method", "center", "pseudocount"))
     expect_identical(meta$output[[1L]]$name, "normalized")
 })
 
