@@ -318,7 +318,10 @@ validateJob <- function(job) {
                 add("error", what, ": default '", o$default,
                     "' is not a valid ", o$type)
         }
-        if (is.null(o$default) && is.null(o$required))
+        if (!is.null(o$required) && !isTRUE(o$required) &&
+            !isFALSE(o$required))
+            add("error", what, ": 'required' must be true or false")
+        else if (is.null(o$default) && is.null(o$required))
             add("error", what, ": needs a 'default', 'required: true' or ",
                 "'required: false'")
         if (any(grepl("'", as.character(unlist(o$allow_chars)), fixed = TRUE)))
