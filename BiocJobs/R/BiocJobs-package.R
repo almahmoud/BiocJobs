@@ -26,7 +26,7 @@
 #'     [runJob()], [jobCommand()].
 #'   \item Generators:
 #'     [tesTask()], [writeTesTask()], [galaxyTool()],
-#'     [writeGalaxyTool()], [nextflowModule()],
+#'     [writeGalaxyTool()], [writeNextflowModule()],
 #'     [wdlTask()], [htcondorSubmit()], [kubernetesJob()],
 #'     [writeKubernetesJob()], [jobManifest()].
 #'   \item Command line: [biocjobsCLI()].

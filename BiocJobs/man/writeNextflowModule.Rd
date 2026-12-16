@@ -20,7 +20,9 @@ writeNextflowModule(
 \item{image}{Container image; defaults to the job's \code{container} field,
 then to the current Bioconductor docker image.}
 
-\item{meta}{Emit nf-core style \code{meta} maps (default \code{TRUE}).}
+\item{meta}{Emit nf-core style \code{meta} maps (default \code{TRUE}). Pass
+\code{FALSE} for plain \code{path} inputs and a tag from the first input file's
+name, for pipelines without meta maps.}
 
 \item{namespace}{Registry namespace the module is named under.}
 }
@@ -29,11 +31,22 @@ then to the current Bioconductor docker image.}
 }
 \description{
 Writes the module layout that \verb{nextflow module create} produces and the
-Nextflow module registry accepts: \code{main.nf} (from \code{\link[=nextflowModule]{nextflowModule()}}),
-a \code{meta.yml} describing the module, its inputs and its outputs, and a
+Nextflow module registry accepts: \code{main.nf} with one DSL2 process, a
+\code{meta.yml} describing the module, its inputs and its outputs, and a
 \code{README.md}. Check the result with \verb{nextflow module validate <dir>}.
 }
 \details{
+The process runs the job's script with the same
+\verb{Rscript -e 'BiocJobs::execJob(...)'} command as every other target.
+Options become \code{val} inputs, and a \code{stub} block lets pipelines be
+smoke-tested with \code{-stub-run}. By default the module follows the
+nf-core convention: the job's file inputs travel together in one
+\verb{tuple val(meta), path(...)} input led by a \code{meta} map, every output is
+emitted as \verb{tuple val(meta), path(...)} so that map flows on to the next
+process, and the process \code{tag} is \verb{$\{meta.id\}}. Input files are staged
+(symlinked) into the work directory as \verb{<input name>.<format extension>},
+e.g. \code{counts.tsv}, whatever their original file names.
+
 It also writes an \href{https://www.nf-test.com}{nf-test} file,
 \code{tests/main.nf.test}, with the files the job's tests reference staged
 in \verb{tests/data/}. Each test case in the specification becomes a test
@@ -46,7 +59,10 @@ uses a file that cannot be staged or whose name another test file
 shares in \verb{tests/data/}.
 
 The module is named \verb{<namespace>/<job name>}. Its version, description
-and license come from the job specification.
+and license come from the job specification. A job whose name contains
+\code{.}, whose version is not \code{MAJOR.MINOR.PATCH} or whose citation DOI is
+not of the form \verb{10.NNNN/suffix} is refused with an error before any
+file is written, as the registry would refuse it.
 }
 \examples{
 toy <- system.file("examples", "toy", package = "BiocJobs")
@@ -56,4 +72,10 @@ dir <- file.path(tempdir(), "modules", "biocjobs", "toy-normalize")
 writeNextflowModule(job, dir)
 list.files(dir)
 cat(head(readLines(file.path(dir, "meta.yml")), 12), sep = "\n")
+
+## The process: resource directives and container come from the
+## specification, file inputs become `path`, options become `val`, and
+## outputs are emitted under their declared names with the meta map.
+nf <- readLines(file.path(dir, "main.nf"))
+grep("process |container |tag |path|emit:", nf, value = TRUE)
 }

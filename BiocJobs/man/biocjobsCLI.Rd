@@ -11,11 +11,8 @@ biocjobsCLI(args = commandArgs(trailingOnly = TRUE))
 \code{commandArgs(trailingOnly = TRUE)}.}
 }
 \value{
-The exit status, invisibly, in an interactive session;
-otherwise quits R with that status: 0 on success, 3 when
-\code{nextflow --dir} stops because the Nextflow module registry would
-refuse the module (see \code{\link[=writeNextflowModule]{writeNextflowModule()}}), 1 on any other
-failure.
+The exit status (0 or 1), invisibly, in an interactive session;
+otherwise quits R with that status.
 }
 \description{
 Entry point for shell-driven use; \code{biocjobsCLI("help")} prints the
@@ -33,8 +30,8 @@ names(jobs)
 issues <- validateJob(jobs[[1]])      # biocjobsCLI(c("validate", toy))
 length(issues)                        # 0 => the CLI would exit 0
 
-## biocjobsCLI(c("nextflow", toy, "toy-normalize", "--out", out))
-out <- file.path(tempdir(), "toy_normalize.nf")
-nextflowModule(jobs[[1]], file = out)
-file.exists(out)
+## biocjobsCLI(c("nextflow", toy, "toy-normalize", "--dir", dir))
+dir <- file.path(tempdir(), "toy-normalize")
+writeNextflowModule(jobs[[1]], dir)
+list.files(dir)
 }

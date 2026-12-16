@@ -158,7 +158,7 @@ test_that("generators refuse package and job names that are not plain names", {
     msg <- "'package' must be an R package name"
     expect_error(jobCommand(job), msg, fixed = TRUE)
     expect_error(galaxyTool(job, image = "img"), msg, fixed = TRUE)
-    expect_error(nextflowModule(job, image = "img"), msg, fixed = TRUE)
+    expect_error(.nextflowModule(job, image = "img"), msg, fixed = TRUE)
     expect_error(wdlTask(job, image = "img"), msg, fixed = TRUE)
     expect_error(htcondorSubmit(job, image = "img"), msg, fixed = TRUE)
     expect_error(tesTask(job, image = "img"), msg, fixed = TRUE)

@@ -11,8 +11,8 @@
 * Local execution with `runJob()` and the self-locating `execJob()` entry
   point used by every generated artifact.
 * Generators for GA4GH Task Execution Service (TES) v1.1 tasks
-  (`tesTask()`), Galaxy tool wrappers (`galaxyTool()`), Nextflow DSL2
-  modules (`nextflowModule()`), WDL 1.0 tasks (`wdlTask()`), HTCondor
+  (`tesTask()`), Galaxy tool wrappers (`galaxyTool()`), Nextflow module
+  directories (`writeNextflowModule()`), WDL 1.0 tasks (`wdlTask()`), HTCondor
   submit files (`htcondorSubmit()`) and Kubernetes `batch/v1` Jobs
   (`kubernetesJob()`, `writeKubernetesJob()`), plus a per-package job
   manifest (`jobManifest()`) for registry aggregation.
@@ -26,6 +26,11 @@
   a job version that is not `MAJOR.MINOR.PATCH`, a job name containing
   `.`, an invalid namespace or a DOI not of the form `10.NNNN/suffix`,
   which the registry rejects.
+* Breaking: the module directory is the only Nextflow output.
+  `nextflowModule()` is no longer exported, `biocjobsCLI() nextflow`
+  requires `--dir` and no longer accepts `--out`, and the GitHub Action
+  writes each job's module to `<job>/nextflow/` instead of
+  `<job>/<job>.nf`.
 * Nextflow modules stage each input file as `<input option>.<format>`
   (via `name:`) instead of reusing its original file name.
 * `jobSkeleton()` scaffolds a new job declaration from a template.

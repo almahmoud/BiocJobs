@@ -18,9 +18,9 @@ commands:
   tes      <pkg> <job> [--out FILE] [--image REF]
                                        generate a TES task template (JSON)
   galaxy   <pkg> <job> [--out FILE]    generate a Galaxy tool wrapper (XML)
-  nextflow <pkg> <job> [--out FILE | --dir DIR]
-                                       generate a Nextflow DSL2 module; --dir
-                                       writes a registry module directory
+  nextflow <pkg> <job> --dir DIR [--image REF]
+                                       write a Nextflow registry module
+                                       directory (main.nf, meta.yml, README.md)
   wdl      <pkg> <job> [--out FILE]    generate a WDL task
   htcondor <pkg> <job> [--out FILE]    generate an HTCondor submit file
   kubernetes <pkg> <job> [--out FILE] [--image REF] [--claim PVC]
@@ -43,11 +43,8 @@ installed package name.
 #'
 #' @param args Command-line arguments; defaults to
 #'   `commandArgs(trailingOnly = TRUE)`.
-#' @return The exit status, invisibly, in an interactive session;
-#'   otherwise quits R with that status: 0 on success, 3 when
-#'   `nextflow --dir` stops because the Nextflow module registry would
-#'   refuse the module (see [writeNextflowModule()]), 1 on any other
-#'   failure.
+#' @return The exit status (0 or 1), invisibly, in an interactive session;
+#'   otherwise quits R with that status.
 #' @examples
 #' ## The CLI exists for shells and build infrastructure; from R, call the
 #' ## same functions it dispatches to.
@@ -59,25 +56,19 @@ installed package name.
 #' issues <- validateJob(jobs[[1]])      # biocjobsCLI(c("validate", toy))
 #' length(issues)                        # 0 => the CLI would exit 0
 #'
-#' ## biocjobsCLI(c("nextflow", toy, "toy-normalize", "--out", out))
-#' out <- file.path(tempdir(), "toy_normalize.nf")
-#' nextflowModule(jobs[[1]], file = out)
-#' file.exists(out)
+#' ## biocjobsCLI(c("nextflow", toy, "toy-normalize", "--dir", dir))
+#' dir <- file.path(tempdir(), "toy-normalize")
+#' writeNextflowModule(jobs[[1]], dir)
+#' list.files(dir)
 #' @export
 biocjobsCLI <- function(args = commandArgs(trailingOnly = TRUE)) {
-    status <- .cliRun(args)
+    status <- tryCatch(.cliDispatch(args), error = function(e) {
+        message("error: ", conditionMessage(e))
+        1L
+    })
     if (!interactive())
         quit(status = status, save = "no")
     invisible(status)
-}
-
-## Dispatch a command and turn an error into its exit status: 3 when the
-## Nextflow module registry would refuse the module, 1 otherwise.
-.cliRun <- function(args) {
-    report <- function(e) message("error: ", conditionMessage(e))
-    tryCatch(.cliDispatch(args),
-             biocjobs_registry_refusal = function(e) { report(e); 3L },
-             error = function(e) { report(e); 1L })
 }
 
 .cliDispatch <- function(args) {
@@ -157,15 +148,15 @@ biocjobsCLI <- function(args = commandArgs(trailingOnly = TRUE)) {
             kube <- identical(command, "kubernetes")
             nf <- identical(command, "nextflow")
             unknown <- setdiff(names(opts),
-                               c("out", "image", if (kube) "claim",
-                                 if (nf) "dir"))
+                               c(if (nf) "dir" else "out", "image",
+                                 if (kube) "claim"))
             if (length(unknown))
                 stop("'", command, "' does not accept ",
                      paste0("--", unknown, collapse = ", "),
                      if (kube)
                          "; fill inputs and options with kubernetesJob()")
-            if (!is.null(opts$out) && !is.null(opts$dir))
-                stop("give '", command, "' either --out or --dir, not both")
+            if (nf && is.null(opts$dir))
+                stop("'nextflow' needs --dir DIR")
             job <- .cliFindJob(pkg, jobname)
             ## --image overrides the spec's container for every target, so a
             ## CI run can point the artifacts at the image it just built.
@@ -193,13 +184,11 @@ biocjobsCLI <- function(args = commandArgs(trailingOnly = TRUE)) {
                 text <- writeKubernetesJob(k8s, file = opts$out)
                 if (is.null(opts$out)) writeLines(text)
                 else message("wrote ", opts$out)
-            } else if (nf && !is.null(opts$dir)) {
+            } else if (nf) {
                 writeNextflowModule(job, opts$dir, image = image)
                 message("wrote ", opts$dir)
             } else {
-                generate <- if (nf)
-                    nextflowModule else wdlTask
-                text <- generate(job, image = image, file = opts$out)
+                text <- wdlTask(job, image = image, file = opts$out)
                 if (is.null(opts$out)) cat(text, "\n")
                 else message("wrote ", opts$out)
             }
