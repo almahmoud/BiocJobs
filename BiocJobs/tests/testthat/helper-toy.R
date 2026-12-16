@@ -35,14 +35,16 @@ as_job <- function(x) {
     x
 }
 
-## The toy spec plus two options declared `required: false` without a
+## The toy spec plus three options declared `required: false` without a
 ## default, written next to the original so relative paths still resolve.
 toy_optional_yaml <- function() {
     spec <- yaml::read_yaml(toy_yaml())
     spec$options <- c(spec$options, list(
         list(name = "tag", type = "string", required = FALSE, label = "Tag"),
         list(name = "top_n", type = "integer", required = FALSE,
-             label = "Top N")))
+             label = "Top N"),
+        list(name = "flag", type = "boolean", required = FALSE,
+             label = "Flag")))
     path <- file.path(dirname(toy_yaml()), "toy-optional-tmp.yaml")
     yaml::write_yaml(spec, path)
     path
