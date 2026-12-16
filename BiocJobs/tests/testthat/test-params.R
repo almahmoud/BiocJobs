@@ -127,7 +127,6 @@ test_that("options with `required: false` and no default parse to NULL", {
 
 test_that("generators leave unset optional options out of the command", {
     job <- readJob(toy_optional_yaml())
-    on.exit(unlink(toy_optional_yaml()))
     task <- tesTask(job, image = "i", bootstrap = FALSE)
     cmd <- paste(unlist(task$executors[[1]]$command), collapse = " ")
     expect_false(grepl("--tag|--top_n|options.tag", cmd))
