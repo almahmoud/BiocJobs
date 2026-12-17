@@ -33,20 +33,52 @@ test_that("required options have no WDL default; optional inputs guarded", {
     expect_match(text, "if defined(matrix)", fixed = TRUE)
 })
 
-test_that("nextflowModule renders a complete process", {
-    text <- nextflowModule(toy_job(), image = "example/image:1")
+test_that("Nextflow leaves out an optional file input passed as []", {
+    spec <- toy_spec_list()
+    spec$inputs[[1L]]$required <- FALSE
+    job <- as_job(spec)
+    nf <- .nextflowModule(job, image = "x/y:1")
+    expect_match(nf, "def _args_matrix = matrix ? \"--matrix ${matrix}\" : ''\n",
+                 fixed = TRUE)
+    expect_match(nf, "    ${_args_matrix} \\\\\n", fixed = TRUE)
+    expect_match(nf, "optional; [] leaves it out", fixed = TRUE)
+    shell <- strsplit(nf, '"""', fixed = TRUE)[[1L]][2L]
+    expect_false(grepl("--matrix", shell, fixed = TRUE))
+    expect_match(.nextflowReadme(job, "biocjobs", "x/y:1", meta = TRUE),
+                 "Pass `[]` for an optional file input", fixed = TRUE)
+})
+
+test_that("writeNextflowModule refuses a dir that is a file", {
+    f <- tempfile(fileext = ".nf")
+    file.create(f)
+    expect_error(writeNextflowModule(toy_job(), f, image = "x/y:1"),
+                 "is a file")
+})
+
+test_that(".nextflowModule renders a complete process", {
+    text <- .nextflowModule(toy_job(), image = "example/image:1")
     expect_match(text, "process TOY_NORMALIZE \\{")
     expect_match(text, "container 'example/image:1'", fixed = TRUE)
-    ## nf-core style: file inputs in one meta-led tuple, outputs carry meta.
-    expect_match(text, "tuple val(meta), path(matrix, stageAs: 'inputs/*')",
+    ## nf-core style: files and options in one meta-led tuple, outputs
+    ## carry meta. Files keep their own names (no `name:`).
+    expect_match(text, paste0("tuple val(meta), ",
+                              "path(matrix, stageAs: 'inputs/*'), ",
+                              "val(method), val(center), val(pseudocount)\n"),
                  fixed = TRUE)
-    expect_match(text, "val method", fixed = TRUE)
+    expect_false(grepl("name:", text, fixed = TRUE))
+    expect_false(grepl("\n    val ", text))
+    expect_match(text, "// method: ", fixed = TRUE)    # per-element comment
     expect_match(text, "tuple val(meta), path('normalized.tsv'), emit: normalized",
                  fixed = TRUE)
     ## The tag names the unit of work, not the process.
     expect_match(text, "tag \"${meta.id}\"", fixed = TRUE)
     expect_false(grepl("tag \"toy-normalize\"", text, fixed = TRUE))
-    expect_match(text, "--matrix '${(matrix as String).replace(", fixed = TRUE)
+    ## No Groovy in the shell string: file paths are left to Nextflow's own
+    ## shell escaping, option values are single-quoted.
+    expect_match(text, "--matrix ${matrix} ", fixed = TRUE)
+    expect_false(grepl("'${matrix}'", text, fixed = TRUE))
+    expect_match(text, "--method '${method}'", fixed = TRUE)
+    expect_false(grepl("replace(", text, fixed = TRUE))
     expect_match(text, "--normalized 'normalized.tsv'", fixed = TRUE)
     expect_match(text, "cpus 1", fixed = TRUE)
     expect_match(text, "memory '1 GB'", fixed = TRUE)
@@ -57,14 +89,31 @@ test_that("nextflowModule renders a complete process", {
     expect_match(text, "touch 'normalized.tsv'", fixed = TRUE)
 })
 
-test_that("generator files round-trip through the CLI", {
-    dir <- tempfile("gen_")
-    dir.create(dir)
-    nf <- file.path(dir, "toy.nf")
-    wdl <- file.path(dir, "toy.wdl")
-    nextflowModule(toy_job(), file = nf)
+test_that("Nextflow inputs stage under inputs/ so outputs cannot clobber them", {
+    ## Inputs are symlinks: staged in the work directory root, an input file
+    ## named like an output (a previous normalized.tsv passed back in) would
+    ## be overwritten at its source when the job writes that output.
+    for (meta in c(TRUE, FALSE)) {
+        text <- .nextflowModule(toy_job(), image = "x/y:1", meta = meta)
+        paths <- regmatches(text, gregexpr("path\\([a-z_]+[^)]*\\)", text))[[1L]]
+        expect_identical(paths, "path(matrix, stageAs: 'inputs/*')")
+    }
+})
+
+test_that("Nextflow file inputs are left to Nextflow's shell escaping", {
+    ## Nextflow escapes a path interpolated into a script ('my file.tsv'
+    ## becomes my\ file.tsv); quoting it again would hand R the backslash.
+    for (meta in c(TRUE, FALSE)) {
+        text <- .nextflowModule(toy_job(), image = "x/y:1", meta = meta)
+        expect_match(text, "    --matrix ${matrix} \\\\\n", fixed = TRUE)
+        expect_match(text, "    --method '${method}' \\\\\n", fixed = TRUE)
+    }
+})
+
+test_that("wdlTask writes its file", {
+    wdl <- tempfile(fileext = ".wdl")
     wdlTask(toy_job(), file = wdl)
-    expect_true(all(file.exists(nf, wdl)))
+    expect_true(file.exists(wdl))
     expect_match(readLines(wdl)[1], "version 1.0", fixed = TRUE)
 })
 
@@ -73,9 +122,10 @@ test_that("generators sanitize illegal target identifiers", {
     spec$name <- "10x-demux"                    # leading digit
     spec$options[[length(spec$options) + 1L]] <- list(
         name = "in", type = "string", default = "x", label = "reserved word")
-    nf <- nextflowModule(as_job(spec), image = "x/y:1")
-    expect_match(nf, "process JOB_10X_DEMUX", fixed = TRUE)  # prefixed
-    expect_match(nf, "val in_", fixed = TRUE)               # mangled var
+    ## A Nextflow module name cannot start with a digit (see the
+    ## writeNextflowModule() refusals), so only the reserved word applies.
+    nf <- .nextflowModule(as_job(spec), image = "x/y:1")
+    expect_match(nf, "val(in_)", fixed = TRUE)              # mangled var
     expect_match(nf, "--in ", fixed = TRUE)                 # flag stays literal
 
     wdl <- wdlTask(as_job(spec), image = "x/y:1")
@@ -96,8 +146,10 @@ test_that("WDL escapes shell metacharacters and placeholder introducers", {
 })
 
 test_that("meta = FALSE emits plain paths and tags the first input file", {
-    text <- nextflowModule(toy_job(), image = "x/y:1", meta = FALSE)
-    expect_match(text, "path matrix, stageAs: 'inputs/*'", fixed = TRUE)
+    text <- .nextflowModule(toy_job(), image = "x/y:1", meta = FALSE)
+    expect_match(text, paste0("tuple path(matrix, stageAs: 'inputs/*'), ",
+                              "val(method), val(center), val(pseudocount)\n"),
+                 fixed = TRUE)
     expect_match(text, "path 'normalized.tsv', emit: normalized", fixed = TRUE)
     expect_match(text, "tag \"${matrix.name}\"", fixed = TRUE)
     expect_false(grepl("meta", text, fixed = TRUE))
@@ -106,11 +158,11 @@ test_that("meta = FALSE emits plain paths and tags the first input file", {
 test_that("a job with no file inputs still tags and declares meta", {
     spec <- toy_spec_list()
     spec$inputs <- list()
-    text <- nextflowModule(as_job(spec), image = "x/y:1")
+    text <- .nextflowModule(as_job(spec), image = "x/y:1")
     expect_match(text, "tuple val(meta)", fixed = TRUE)
     expect_match(text, "tag \"${meta.id}\"", fixed = TRUE)
     ## Without meta there is no file to name, so fall back to the job name.
-    plain <- nextflowModule(as_job(spec), image = "x/y:1", meta = FALSE)
+    plain <- .nextflowModule(as_job(spec), image = "x/y:1", meta = FALSE)
     expect_match(plain, "tag \"toy-normalize\"", fixed = TRUE)
 })
 
@@ -118,9 +170,111 @@ test_that("a parameter named meta does not collide with the meta map", {
     spec <- toy_spec_list()
     spec$options[[length(spec$options) + 1L]] <- list(
         name = "meta", type = "string", default = "x", label = "Meta")
-    text <- nextflowModule(as_job(spec), image = "x/y:1")
-    expect_match(text, "val meta_", fixed = TRUE)   # mangled variable
+    text <- .nextflowModule(as_job(spec), image = "x/y:1")
+    expect_match(text, "val(meta_)", fixed = TRUE)  # mangled variable
     expect_match(text, "--meta ", fixed = TRUE)     # flag stays literal
+})
+
+test_that("writeNextflowModule writes the registry module layout", {
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    writeNextflowModule(toy_job(), dir, image = "x/y:1")
+    expect_setequal(list.files(dir), c("main.nf", "meta.yml", "README.md"))
+    expect_identical(paste(readLines(file.path(dir, "main.nf")),
+                           collapse = "\n"),
+                     .nextflowModule(toy_job(), image = "x/y:1"))
+    meta <- yaml::read_yaml(file.path(dir, "meta.yml"))
+    expect_identical(meta$name, "biocjobs/toy-normalize")
+    expect_identical(meta$version, "1.0.0")
+    expect_identical(meta$license, "MIT")
+    ## One input tuple, as in main.nf: meta, the files, then the options.
+    expect_length(meta$input, 1L)
+    expect_identical(vapply(meta$input[[1L]], `[[`, "", "name"),
+                     c("meta", "matrix", "method", "center", "pseudocount"))
+    expect_identical(vapply(meta$input[[1L]], `[[`, "", "type"),
+                     c("map", "file", "string", "boolean", "float"))
+    expect_identical(unlist(meta$input[[1L]][[3L]]$enum),
+                     c("log2", "zscore", "none"))
+    expect_identical(meta$output[[1L]][[2L]]$pattern, "normalized.tsv")
+    readme <- readLines(file.path(dir, "README.md"))
+    expect_true(any(grepl("include { TOY_NORMALIZE } from",
+                          readme, fixed = TRUE)))
+    ## The usage example passes the one tuple.
+    expect_true(any(grepl("^        \\[$", readme)))
+    expect_true(any(grepl("[id: 'sample1'],", readme, fixed = TRUE)))
+    ## Options show their spec defaults as literals, never a params value
+    ## that may be null.
+    expect_true(any(grepl("file(params.matrix),", readme, fixed = TRUE)))
+    expect_true(any(grepl("^            'log2',$", readme)))
+    expect_true(any(grepl("^            1$", readme)))
+    expect_false(any(grepl("params.pseudocount", readme, fixed = TRUE)))
+})
+
+test_that("writeNextflowModule follows meta = FALSE and the namespace", {
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    writeNextflowModule(toy_job(), dir, image = "x/y:1", meta = FALSE,
+                        namespace = "mylab")
+    meta <- yaml::read_yaml(file.path(dir, "meta.yml"))
+    expect_identical(meta$name, "mylab/toy-normalize")
+    expect_identical(vapply(meta$input[[1L]], `[[`, "", "name"),
+                     c("matrix", "method", "center", "pseudocount"))
+    expect_identical(meta$output[[1L]]$name, "normalized")
+})
+
+test_that("writeNextflowModule rejects what the registry schema would", {
+    dir <- file.path(tempfile("nfmod_"), "toy")
+    spec <- toy_spec_list()
+    spec$version <- "1"
+    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                 "version '1' is not semantic")
+    spec <- toy_spec_list()
+    spec$name <- "toy.norm"
+    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                 "job 'toy.norm': a Nextflow module name must start")
+    ## A valid job name that `include { X } from 'ns/name'` still rejects.
+    spec$name <- "10x-demux"
+    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                 "job '10x-demux': a Nextflow module name", fixed = TRUE)
+    for (ns in c("my lab", "MyLab", ".lab", "-lab"))
+        expect_error(writeNextflowModule(toy_job(), dir, image = "x/y:1",
+                                         namespace = ns),
+                     sprintf("namespace '%s'", ns), fixed = TRUE)
+    spec <- toy_spec_list()
+    spec$citations <- list(list(doi = "https://example.org/paper"))
+    expect_error(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
+                 "citation DOI")
+    expect_false(dir.exists(dir))
+})
+
+test_that("writeNextflowModule writes the bare form of a URL DOI", {
+    dir <- file.path(tempfile("nfmod_"), "toy")
+    spec <- toy_spec_list()
+    for (doi in c("https://doi.org/10.1186/s13059-014-0550-8",
+                  "doi:10.1186/s13059-014-0550-8")) {
+        spec$citations <- list(list(doi = doi))
+        writeNextflowModule(as_job(spec), dir, image = "x/y:1")
+        meta <- yaml::read_yaml(file.path(dir, "meta.yml"))
+        expect_identical(meta$tools[[1L]][[1L]]$doi,
+                         "10.1186/s13059-014-0550-8")
+    }
+    ## The first citation that has a DOI, not only the first citation.
+    spec$citations <- list(list(bibtex = "@misc{x, title = {X}}"),
+                           list(doi = "10.1000/182"))
+    writeNextflowModule(as_job(spec), dir, image = "x/y:1")
+    meta <- yaml::read_yaml(file.path(dir, "meta.yml"))
+    expect_identical(meta$tools[[1L]][[1L]]$doi, "10.1000/182")
+})
+
+test_that("writeNextflowModule handles a job without inputs or options", {
+    spec <- toy_spec_list()
+    spec$inputs <- list()
+    spec$options <- list()
+    dir <- file.path(tempfile("nfmod_"), "toy")
+    writeNextflowModule(as_job(spec), dir, image = "x/y:1", meta = FALSE)
+    expect_true(file.exists(file.path(dir, "README.md")))
+    ## An empty input: block does not parse, so there is none.
+    nf <- readLines(file.path(dir, "main.nf"))
+    expect_false(any(grepl("input:", nf, fixed = TRUE)))
+    expect_true(any(grepl("output:", nf, fixed = TRUE)))
 })
 
 ## ---- HTCondor ----

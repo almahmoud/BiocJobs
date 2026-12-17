@@ -99,11 +99,10 @@ for i in "${!names[@]}"; do
         use "${IMAGE:-}"
         [ -z "${PINNED:-}" ] || flags=(--image "$PINNED")
     fi
-    for target in galaxy tes nextflow wdl htcondor kubernetes; do
+    for target in galaxy tes wdl htcondor kubernetes; do
         case $target in
             galaxy)     ext=xml ;;
             tes)        ext=tes.json ;;
-            nextflow)   ext=nf ;;
             wdl)        ext=wdl ;;
             htcondor)   ext=sub ;;
             kubernetes) ext=k8s.yaml ;;
@@ -111,6 +110,18 @@ for i in "${!names[@]}"; do
         cli "$target" "$pkg" "$job" --out "$out/$job/$job.$ext" \
             ${flags[@]+"${flags[@]}"}
     done
+    # A module directory (main.nf, meta.yml, README.md), as the Nextflow
+    # module registry expects.
+    if ! cli nextflow "$pkg" "$job" --out "$out/$job/nextflow" \
+        ${flags[@]+"${flags[@]}"}; then
+        echo "::error::Generating the Nextflow module of $job failed (see the error above)."
+        exit 1
+    fi
+    # A BiocJobs older than the module layout writes one file here instead.
+    if [ ! -f "$out_host/$job/nextflow/main.nf" ]; then
+        echo "::error::No Nextflow module directory for $job: the BiocJobs in its container predates module directories; update it."
+        exit 1
+    fi
     echo "::endgroup::"
 done
 

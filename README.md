@@ -65,7 +65,7 @@ Rscript -e 'BiocJobs::biocjobsCLI()' galaxy . my-analysis --out my_analysis.xml
 |---|---|---|---|
 | Galaxy | `galaxyTool()`, `writeGalaxyTool()` | `galaxy` | tool XML, with the files its tests use in `test-data/` |
 | GA4GH TES 1.1 | `tesTask()`, `writeTesTask()` | `tes` | task JSON |
-| Nextflow | `nextflowModule()` | `nextflow` | DSL2 module with one process and a `stub:` block |
+| Nextflow | `writeNextflowModule()` | `nextflow` | Module directory for the Nextflow module registry: `main.nf` (one DSL2 process with a `stub:` block), `meta.yml` and `README.md` |
 | WDL 1.0 | `wdlTask()` | `wdl` | task |
 | HTCondor | `htcondorSubmit()` | `htcondor` | submit file and the script it runs |
 | Kubernetes | `kubernetesJob()`, `writeKubernetesJob()` | `kubernetes` | `batch/v1` Job |

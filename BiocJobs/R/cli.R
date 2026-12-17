@@ -18,7 +18,10 @@ commands:
   tes      <pkg> <job> [--out FILE] [--image REF]
                                        generate a TES task template (JSON)
   galaxy   <pkg> <job> [--out FILE]    generate a Galaxy tool wrapper (XML)
-  nextflow <pkg> <job> [--out FILE]    generate a Nextflow DSL2 module
+  nextflow <pkg> <job> [--out DIR] [--image REF]
+                                       write a Nextflow registry module
+                                       directory (main.nf, meta.yml,
+                                       README.md); default ./<job>/
   wdl      <pkg> <job> [--out FILE]    generate a WDL task
   htcondor <pkg> <job> [--out FILE]    generate an HTCondor submit file
   kubernetes <pkg> <job> [--out FILE] [--image REF] [--claim PVC]
@@ -54,10 +57,10 @@ installed package name.
 #' issues <- validateJob(jobs[[1]])      # biocjobsCLI(c("validate", toy))
 #' length(issues)                        # 0 => the CLI would exit 0
 #'
-#' ## biocjobsCLI(c("nextflow", toy, "toy-normalize", "--out", out))
-#' out <- file.path(tempdir(), "toy_normalize.nf")
-#' nextflowModule(jobs[[1]], file = out)
-#' file.exists(out)
+#' ## biocjobsCLI(c("nextflow", toy, "toy-normalize", "--out", dir))
+#' dir <- file.path(tempdir(), "toy-normalize")
+#' writeNextflowModule(jobs[[1]], dir)
+#' list.files(dir)
 #' @export
 biocjobsCLI <- function(args = commandArgs(trailingOnly = TRUE)) {
     status <- tryCatch(.cliDispatch(args), error = function(e) {
@@ -178,10 +181,13 @@ biocjobsCLI <- function(args = commandArgs(trailingOnly = TRUE)) {
                 text <- writeKubernetesJob(k8s, file = opts$out)
                 if (is.null(opts$out)) writeLines(text)
                 else message("wrote ", opts$out)
+            } else if (identical(command, "nextflow")) {
+                ## --out names the module directory.
+                out <- opts$out %||% job$name
+                writeNextflowModule(job, out, image = image)
+                message("wrote ", out)
             } else {
-                generate <- if (identical(command, "nextflow"))
-                    nextflowModule else wdlTask
-                text <- generate(job, image = image, file = opts$out)
+                text <- wdlTask(job, image = image, file = opts$out)
                 if (is.null(opts$out)) cat(text, "\n")
                 else message("wrote ", opts$out)
             }

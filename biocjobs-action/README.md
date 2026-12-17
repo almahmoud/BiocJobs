@@ -19,7 +19,8 @@ jobs:
 ```
 
 Without a `dockerfile` input the action builds its own image: the package,
-every dependency in its DESCRIPTION and BiocJobs at the action's ref, on
+every dependency in its DESCRIPTION and BiocJobs at the action's ref (the
+commit under test when the action runs from a local checkout), on
 `ghcr.io/bioconductor/bioconductor` at the branch's Bioconductor version.
 Supply `dockerfile` for anything else; it must produce an image with R, the
 package and BiocJobs installed.
@@ -40,7 +41,8 @@ example.
 2. Runs `BiocJobs::biocjobsCLI()` inside the image: `validate` once, then
    `galaxy`, `tes`, `nextflow`, `wdl`, `htcondor` and `kubernetes` for
    every declared job, then `manifest` for the package. Wrappers name the
-   built image by digest when it was pushed.
+   built image by digest when it was pushed. The Nextflow module is a
+   directory, `<job>/nextflow/`, ready for the Nextflow module registry.
 3. Uploads the wrappers as an artifact.
 4. Runs `planemo lint` on each Galaxy tool, then one `planemo test --docker`
    over the tools that declare tests. The images are already on the runner,
