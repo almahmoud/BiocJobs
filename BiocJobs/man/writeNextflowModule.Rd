@@ -47,9 +47,10 @@ emitted as \verb{tuple val(meta), path(...)} so that map flows on to the next
 process, and the process \code{tag} is \verb{$\{meta.id\}}. Input files are staged
 under \verb{inputs/} in the task work directory with their original names, so
 an output cannot overwrite an input and an index file stays next to the
-file it indexes. Every value is passed to the script in single quotes,
-so a value must not contain one; pass \verb{[]} or \code{''} to leave an option
-declared \code{required: false} without a default unset.
+file it indexes. File paths are passed as Nextflow shell-escapes them,
+so any file name works. Option values are passed in single quotes, so an
+option value must not contain one; pass \code{null}, \verb{[]} or \code{''} to leave an
+option declared \code{required: false} without a default unset.
 
 It also writes an \href{https://www.nf-test.com}{nf-test} file,
 \code{tests/main.nf.test}, with the files the job's tests reference staged

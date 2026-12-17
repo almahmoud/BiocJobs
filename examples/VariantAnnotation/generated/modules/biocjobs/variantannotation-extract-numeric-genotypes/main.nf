@@ -23,10 +23,10 @@ process VARIANTANNOTATION_EXTRACT_NUMERIC_GENOTYPES {
     script:
     """
     Rscript -e 'BiocJobs::execJob("VariantAnnotation", "variantannotation-extract-numeric-genotypes")' \\
-        --vcf '${vcf}' \\
-        --index '${index}' \\
-        --bed '${bed}' \\
-        --samples '${samples}' \\
+        --vcf ${vcf} \\
+        --index ${index} \\
+        --bed ${bed} \\
+        --samples ${samples} \\
         --numeric_genotypes 'numeric_genotypes.tsv.gz'
     """
 

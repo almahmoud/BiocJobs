@@ -62,7 +62,7 @@
                            else e$default),
                 if (isTRUE(e$required)) "required"
                 else if (.optionalNoDefault(e))
-                    "optional; [] or '' leaves it unset")
+                    "optional; null, [] or '' leaves it unset")
             paste(extras, collapse = "; ")
         } else {
             e$format
@@ -90,23 +90,26 @@
         sprintf(if (meta) "tuple val(meta), path('%s'), emit: %s"
                 else "path '%s', emit: %s", out_file(e), e$name), "")
 
-    ## Values are single-quoted so spaces and shell metacharacters such as
-    ## `~` in a design formula reach the script intact. A value containing
-    ## a single quote is not supported.
-    ## Process inputs cannot be null, so [] or '' leaves an optional option
-    ## unset: its whole flag is decided before the shell string, which then
-    ## only references the result.
+    ## Nextflow shell-escapes a path interpolated into the script, so file
+    ## inputs are left unquoted: any file name reaches the script intact.
+    ## Option values are single-quoted so spaces and shell metacharacters
+    ## such as `~` in a design formula reach the script intact; an option
+    ## value containing a single quote is not supported.
+    ## null, [] or '' leaves an optional option unset: its whole flag is
+    ## decided before the shell string, which then only references the
+    ## result. The leading `_` keeps the variable apart from every input
+    ## and option, whose names start with a letter.
     opt_args <- unlist(lapply(job$options, function(o)
         if (.optionalNoDefault(o))
-            sprintf("def args_%s = %s in [null, '', []] ? '' : \"--%s '${%s}'\"",
+            sprintf("def _args_%s = %s in [null, '', []] ? '' : \"--%s '${%s}'\"",
                     .nfVar(o$name), .nfVar(o$name), o$name, .nfVar(o$name))))
     script <- c(
         sprintf("Rscript -e '%s' \\\\", .execExpr(job)),
         vapply(job$inputs, function(e)
-            sprintf("    --%s '${%s}' \\\\", e$name, .nfVar(e$name)), ""),
+            sprintf("    --%s ${%s} \\\\", e$name, .nfVar(e$name)), ""),
         vapply(job$options, function(o)
             if (.optionalNoDefault(o))
-                sprintf("    ${args_%s} \\\\", .nfVar(o$name))
+                sprintf("    ${_args_%s} \\\\", .nfVar(o$name))
             else
                 sprintf("    --%s '${%s}' \\\\", o$name, .nfVar(o$name)), ""),
         vapply(job$outputs, function(e)
@@ -298,9 +301,10 @@
 #' process, and the process `tag` is `${meta.id}`. Input files are staged
 #' under `inputs/` in the task work directory with their original names, so
 #' an output cannot overwrite an input and an index file stays next to the
-#' file it indexes. Every value is passed to the script in single quotes,
-#' so a value must not contain one; pass `[]` or `''` to leave an option
-#' declared `required: false` without a default unset.
+#' file it indexes. File paths are passed as Nextflow shell-escapes them,
+#' so any file name works. Option values are passed in single quotes, so an
+#' option value must not contain one; pass `null`, `[]` or `''` to leave an
+#' option declared `required: false` without a default unset.
 #'
 #' It also writes an [nf-test](https://www.nf-test.com) file,
 #' `tests/main.nf.test`, with the files the job's tests reference staged

@@ -418,8 +418,9 @@ annotated with types/defaults from the spec) travel in one wide tuple
 input, outputs under stable `emit:` names, resource directives, and a
 `stub:` block so pipelines can be smoke-tested with `-stub-run` before
 touching real data. Input files are staged under `inputs/` with their
-original names, so an output cannot overwrite one, and every value
-reaches the script single-quoted.
+original names, so an output cannot overwrite one. File paths reach the
+script escaped by Nextflow, so any file name works; option values reach it
+single-quoted, so an option value must not contain a single quote.
 
 By default the module follows the nf-core convention: the input tuple is
 led by a `meta` map (`tuple val(meta), path(...), val(...)`), each output is
@@ -467,8 +468,8 @@ the order they appear in the specification. Reordering options in a future spec 
 changes the call signature, so bump the job `version:` when you do.  Each
 option is a required `val` with no in-module default (its spec default is
 shown in a comment); supply all of them, typically wired to `params.*` in
-your pipeline config. Process inputs cannot be `null`, so pass `[]` or `''`
-to leave an option declared `required: false` without a default unset.
+your pipeline config. Pass `null`, `[]` or `''` to leave an option declared
+`required: false` without a default unset.
 
 ### WDL
 

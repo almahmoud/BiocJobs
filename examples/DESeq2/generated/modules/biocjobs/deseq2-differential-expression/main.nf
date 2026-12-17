@@ -32,8 +32,8 @@ process DESEQ2_DIFFERENTIAL_EXPRESSION {
     script:
     """
     Rscript -e 'BiocJobs::execJob("DESeq2", "deseq2-differential-expression")' \\
-        --counts '${counts}' \\
-        --coldata '${coldata}' \\
+        --counts ${counts} \\
+        --coldata ${coldata} \\
         --design '${design}' \\
         --contrast_factor '${contrast_factor}' \\
         --contrast_numerator '${contrast_numerator}' \\
