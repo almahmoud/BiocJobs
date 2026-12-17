@@ -124,7 +124,7 @@
                 job$package),
         sprintf(paste0("// regenerate with: Rscript -e ",
                        "'BiocJobs::biocjobsCLI()' nextflow <pkg> %s ",
-                       "--dir <dir>"),
+                       "--out <dir>"),
                 job$name),
         "",
         sprintf("process %s {", proc),

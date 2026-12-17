@@ -57,7 +57,7 @@ Regenerate from the repository root, with BiocJobs installed:
 Rscript -e 'BiocJobs::biocjobsCLI()' validate examples/DESeq2
 Rscript -e 'BiocJobs::biocjobsCLI()' tes      examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2-differential-expression.tes.json
 Rscript -e 'BiocJobs::biocjobsCLI()' galaxy   examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2_differential_expression.xml
-Rscript -e 'BiocJobs::biocjobsCLI()' nextflow examples/DESeq2 deseq2-differential-expression --dir examples/DESeq2/generated/modules/biocjobs/deseq2-differential-expression
+Rscript -e 'BiocJobs::biocjobsCLI()' nextflow examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/modules/biocjobs/deseq2-differential-expression
 Rscript -e 'BiocJobs::biocjobsCLI()' wdl      examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2_differential_expression.wdl
 Rscript -e 'BiocJobs::biocjobsCLI()' htcondor examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2-differential-expression.sub
 Rscript -e 'BiocJobs::biocjobsCLI()' kubernetes examples/DESeq2 deseq2-differential-expression --out examples/DESeq2/generated/deseq2-differential-expression.k8s.yaml

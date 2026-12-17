@@ -17,7 +17,7 @@ the running Bioconductor release; the committed artifacts use
 Rscript -e 'BiocJobs::biocjobsCLI()' validate examples/VariantAnnotation
 Rscript -e 'BiocJobs::biocjobsCLI()' tes      examples/VariantAnnotation variantannotation-extract-numeric-genotypes --out examples/VariantAnnotation/generated/variantannotation-extract-numeric-genotypes.tes.json
 Rscript -e 'BiocJobs::biocjobsCLI()' galaxy   examples/VariantAnnotation variantannotation-extract-numeric-genotypes --out examples/VariantAnnotation/generated/variantannotation_extract_numeric_genotypes.xml
-Rscript -e 'BiocJobs::biocjobsCLI()' nextflow examples/VariantAnnotation variantannotation-extract-numeric-genotypes --dir examples/VariantAnnotation/generated/modules/biocjobs/variantannotation-extract-numeric-genotypes --image bioconductor/bioconductor_docker:RELEASE_3_23
+Rscript -e 'BiocJobs::biocjobsCLI()' nextflow examples/VariantAnnotation variantannotation-extract-numeric-genotypes --out examples/VariantAnnotation/generated/modules/biocjobs/variantannotation-extract-numeric-genotypes --image bioconductor/bioconductor_docker:RELEASE_3_23
 Rscript -e 'BiocJobs::biocjobsCLI()' wdl      examples/VariantAnnotation variantannotation-extract-numeric-genotypes --out examples/VariantAnnotation/generated/variantannotation_extract_numeric_genotypes.wdl
 Rscript -e 'BiocJobs::biocjobsCLI()' manifest examples/VariantAnnotation --out examples/VariantAnnotation/generated/manifest.json
 ```

@@ -372,7 +372,7 @@ never hand-edit them.
 ```bash
 Rscript -e 'BiocJobs::biocjobsCLI()' galaxy   . my-analysis --out wrappers/my_analysis.xml
 Rscript -e 'BiocJobs::biocjobsCLI()' tes      . my-analysis --out wrappers/my-analysis.tes.json
-Rscript -e 'BiocJobs::biocjobsCLI()' nextflow . my-analysis --dir wrappers/modules/biocjobs/my-analysis
+Rscript -e 'BiocJobs::biocjobsCLI()' nextflow . my-analysis --out wrappers/modules/biocjobs/my-analysis
 Rscript -e 'BiocJobs::biocjobsCLI()' wdl      . my-analysis --out wrappers/my_analysis.wdl
 Rscript -e 'BiocJobs::biocjobsCLI()' htcondor . my-analysis --out wrappers/my-analysis.sub
 Rscript -e 'BiocJobs::biocjobsCLI()' kubernetes . my-analysis --out wrappers/my-analysis.k8s.yaml
@@ -430,9 +430,10 @@ Pipelines that do not use meta maps can opt out with
 `writeNextflowModule(job, dir, meta = FALSE)`, which drops `meta` from the
 tuple and the outputs and tags with the first input file's name instead.
 
-`nextflow --dir DIR` (or `writeNextflowModule()`) writes the module in the
-layout `nextflow module create` produces: `main.nf`, a `meta.yml` that
-describes the module and its inputs and outputs, and a `README.md`. The
+`nextflow --out DIR` (or `writeNextflowModule()`) writes the module, by
+default to `./<job>/`, in the layout `nextflow module create` produces:
+`main.nf`, a `meta.yml` that describes the module and its inputs and
+outputs, and a `README.md`. The
 module is named `biocjobs/<job name>`; its version, description and license
 come from the specification. That directory passes
 `nextflow module validate`, can be published to the Nextflow module

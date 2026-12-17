@@ -16,7 +16,7 @@
   submit files (`htcondorSubmit()`) and Kubernetes `batch/v1` Jobs
   (`kubernetesJob()`, `writeKubernetesJob()`), plus a per-package job
   manifest (`jobManifest()`) for registry aggregation.
-* `writeNextflowModule()` and `biocjobsCLI() nextflow --dir` write a
+* `writeNextflowModule()` and `biocjobsCLI() nextflow` write a
   Nextflow module directory (`main.nf`, `meta.yml`, `README.md`) in the
   layout `nextflow module create` produces, which passes
   `nextflow module validate` and can be published to the Nextflow module
@@ -27,7 +27,8 @@
   `10.NNNN/suffix`, which the registry or a pipeline's `include` rejects.
 * Breaking: the module directory is the only Nextflow output.
   `nextflowModule()` is no longer exported, `biocjobsCLI() nextflow`
-  requires `--dir` and no longer accepts `--out`, and the GitHub Action
+  writes the module directory named by `--out` (default `./<job>/`)
+  instead of a single `.nf` file, and the GitHub Action
   writes each job's module to `<job>/nextflow/` instead of
   `<job>/<job>.nf`.
 * Breaking: a Nextflow module takes one input tuple holding the meta map,
