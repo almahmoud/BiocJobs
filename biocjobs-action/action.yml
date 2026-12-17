@@ -81,14 +81,29 @@ inputs:
   python-version:
     description: Python version for planemo and Galaxy.
     default: "3.11"
+  container-builder:
+    description: >-
+      How to build the image: "docker" builds the Dockerfile on the runner;
+      "seqera-containers" has Seqera Containers build it from bioconda
+      packages, scan it for vulnerabilities and store it in its public
+      registry. Seqera Containers installs the bioconda release matching
+      the DESCRIPTION version, not the checked-out source.
+    default: docker
+  conda-packages:
+    description: >-
+      Extra conda packages for seqera-containers, space-separated, such as
+      the jobs' depends (e.g. "bioconductor-apeglm r-ashr").
+      bioconductor-<package> and bioconductor-biocjobs are always included.
+    default: ""
 
 outputs:
   image:
     description: >-
       Image built here and written into the wrappers of jobs that declare no
-      container. Digest-pinned when pushed, otherwise name:tag; empty when
-      every job declares its container.
-    value: ${{ steps.ref.outputs.image }}
+      container. Digest-pinned when pushed, otherwise name:tag; the Seqera
+      Containers reference with container-builder seqera-containers; empty
+      when every job declares its container.
+    value: ${{ steps.ref.outputs.image || steps.seqera.outputs.image }}
   wrappers:
     description: Directory holding the generated wrappers.
     value: ${{ steps.generate.outputs.dir }}
@@ -119,6 +134,7 @@ runs:
         WANT_PUSH: ${{ inputs.push-image }}
         EVENT: ${{ github.event_name }}
         DOCKERFILE: ${{ inputs.dockerfile }}
+        BUILDER: ${{ inputs.container-builder }}
         CONTEXT: ${{ inputs.docker-context }}
         PACKAGE_DIR: ${{ inputs.package-dir }}
         BASE_IMAGE: ${{ inputs.base-image }}
@@ -159,9 +175,20 @@ runs:
             build=true
           fi
         done < "$jobs_file"
+        case "$BUILDER" in
+          docker|seqera-containers) ;;
+          *) echo "::error::container-builder must be docker or seqera-containers, not '$BUILDER'."
+             exit 1 ;;
+        esac
         push=false
-        if [ "$build" = "true" ] && [ "$WANT_PUSH" = "true" ] && [ "$EVENT" != "pull_request" ]; then
+        if [ "$build" = "true" ] && [ "$WANT_PUSH" = "true" ] && [ "$EVENT" != "pull_request" ] \
+           && [ "$BUILDER" = "docker" ]; then
           push=true
+        fi
+        docker_build=false
+        seqera_build=false
+        if [ "$build" = "true" ]; then
+          if [ "$BUILDER" = "docker" ]; then docker_build=true; else seqera_build=true; fi
         fi
         {
           echo "name=$name"
@@ -172,6 +199,8 @@ runs:
           echo "base=$base"
           echo "biocjobs-ref=${ACTION_REF:-HEAD}"
           echo "build=$build"
+          echo "docker-build=$docker_build"
+          echo "seqera-build=$seqera_build"
           echo "jobs-file=$jobs_file"
         } >> "$GITHUB_OUTPUT"
 
@@ -185,11 +214,11 @@ runs:
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      if: steps.plan.outputs.build == 'true'
+      if: steps.plan.outputs.docker-build == 'true'
 
     - name: Build the package image
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-      if: steps.plan.outputs.build == 'true'
+      if: steps.plan.outputs.docker-build == 'true'
       with:
         context: ${{ steps.plan.outputs.context }}
         file: ${{ steps.plan.outputs.dockerfile }}
@@ -206,7 +235,7 @@ runs:
 
     - name: Push the image and resolve its reference
       id: ref
-      if: steps.plan.outputs.build == 'true'
+      if: steps.plan.outputs.docker-build == 'true'
       shell: bash
       env:
         NAME: ${{ steps.plan.outputs.name }}
@@ -225,12 +254,56 @@ runs:
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
         fi
 
+    - name: Build the package image with Seqera Containers
+      id: seqera
+      if: steps.plan.outputs.seqera-build == 'true'
+      shell: bash
+      env:
+        PACKAGE_DIR: ${{ inputs.package-dir }}
+        CONDA_PACKAGES: ${{ inputs.conda-packages }}
+        # Pinned so a CLI release cannot change what gets built.
+        WAVE_VERSION: "1.9.0"
+        WAVE_SHA256: 90d4aed8dced187fe150e654e700fa942ad4ac80524458b657a320a8e9927153
+      run: |
+        set -euo pipefail
+        curl -fsSL -o "$RUNNER_TEMP/wave" \
+          "https://github.com/seqeralabs/wave-cli/releases/download/v$WAVE_VERSION/wave-$WAVE_VERSION-linux-x86_64"
+        echo "$WAVE_SHA256  $RUNNER_TEMP/wave" | sha256sum -c -
+        chmod 0755 "$RUNNER_TEMP/wave"
+        pkg=$(sed -n 's/^Package:[[:space:]]*//p' "$PACKAGE_DIR/DESCRIPTION")
+        version=$(sed -n 's/^Version:[[:space:]]*//p' "$PACKAGE_DIR/DESCRIPTION")
+        # Pinned to DESCRIPTION, so the image holds the version the wrappers
+        # describe; a version bioconda lacks fails the build by name.
+        packages=("bioconductor-${pkg,,}=$version" bioconductor-biocjobs)
+        # shellcheck disable=SC2206 # packages are space-separated
+        packages+=($CONDA_PACKAGES)
+        args=()
+        for p in "${packages[@]}"; do args+=(--conda-package "$p"); done
+        echo "Requesting: ${packages[*]}"
+        # --freeze stores the image in the Seqera Containers registry under a
+        # tag derived from its contents, so the same packages give the same
+        # reference; no registry credentials are needed.
+        "$RUNNER_TEMP/wave" "${args[@]}" --freeze --await 30m \
+          --platform linux/amd64 -o json > "$RUNNER_TEMP/wave.json"
+        cat "$RUNNER_TEMP/wave.json"
+        read -r ok build image < <(python -c '
+        import json, sys
+        r = json.load(open(sys.argv[1]))
+        print(str(r.get("succeeded", False)).lower(), r.get("buildId", ""), r["containerImage"])
+        ' "$RUNNER_TEMP/wave.json")
+        if [ "$ok" != "true" ]; then
+          echo "::error::Seqera Containers could not build ${packages[*]}; see https://wave.seqera.io/view/builds/$build"
+          exit 1
+        fi
+        docker pull --quiet "$image"
+        echo "image=$image" >> "$GITHUB_OUTPUT"
+
     - name: Generate wrappers
       id: generate
       shell: bash
       env:
-        IMAGE: ${{ steps.ref.outputs.tagged }}
-        PINNED: ${{ steps.ref.outputs.image }}
+        IMAGE: ${{ steps.ref.outputs.tagged || steps.seqera.outputs.image }}
+        PINNED: ${{ steps.ref.outputs.image || steps.seqera.outputs.image }}
         PACKAGE_DIR: ${{ inputs.package-dir }}
         JOBS_FILE: ${{ steps.plan.outputs.jobs-file }}
         OUT_DIR: ${{ runner.temp }}/biocjobs-wrappers
