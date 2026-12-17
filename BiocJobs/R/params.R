@@ -173,6 +173,10 @@ jobParams <- function(package, job,
             if (isTRUE(o$required))
                 stop("missing required option --", o$name)
             raw <- o$default
+            if (is.null(raw)) {    # optional, no default: NULL for the script
+                params[o$name] <- list(NULL)
+                next
+            }
         }
         params[[o$name]] <- .coerceValue(raw, o)
     }

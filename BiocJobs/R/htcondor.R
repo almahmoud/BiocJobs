@@ -109,12 +109,13 @@ htcondorSubmit <- function(job, image = NULL, file = NULL,
     cmd <- c(
         sprintf("Rscript -e '%s' \\", .execExpr(job)),
         vapply(job$inputs, function(e) flag(e$name, file_of(e)), ""),
-        vapply(job$options, function(o) {
+        unlist(lapply(job$options, function(o) {
             v <- options[[o$name]] %||% o$default %||%
-                sprintf("{{options.%s}}", o$name)
+                if (isTRUE(o$required)) sprintf("{{options.%s}}", o$name)
+            if (is.null(v)) return(character())
             if (is.logical(v)) v <- tolower(as.character(v))
             flag(o$name, v)
-        }, ""),
+        })),
         vapply(job$outputs, function(e) flag(e$name, file_of(e)), "")
     )
     cmd[length(cmd)] <- sub(" \\\\$", "", cmd[length(cmd)])

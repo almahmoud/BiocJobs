@@ -34,9 +34,13 @@
 * Breaking: a Nextflow module takes one input tuple holding the meta map,
   the files and every option (`tuple val(meta), path(counts), val(design),
   ...`) instead of separate `val` inputs. Input files keep their original
-  names instead of being staged as `<input option>.<format>`, so index
-  files such as a `.tbi` beside its `.vcf.gz` pair up again, and values
-  reach the script as plain single-quoted `'${x}'`.
+  names under `inputs/` instead of being staged as
+  `<input option>.<format>`, so an index such as a `.tbi` stays beside its
+  `.vcf.gz` and an output cannot overwrite an input, and values reach the
+  script as plain single-quoted `'${x}'`.
+* Options may be declared `required: false` without a `default`: they are
+  then optional, left off the generated commands when unset, and `NULL` in
+  `jobParams()`.
 * `jobSkeleton()` scaffolds a new job declaration from a template.
 * Command-line interface (`biocjobsCLI()`) exposing discovery, validation,
   local runs and every generator for use in automation.

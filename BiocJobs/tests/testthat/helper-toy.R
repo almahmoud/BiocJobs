@@ -34,3 +34,22 @@ as_job <- function(x) {
     class(x) <- "BiocJob"
     x
 }
+
+## The toy spec plus three options declared `required: false` without a
+## default, in a temporary copy of the toy package so the installed one is
+## left untouched and relative paths still resolve.
+toy_optional_yaml <- function() {
+    dir <- tempfile("toy_optional_")
+    dir.create(dir)
+    file.copy(toy_pkg(), dir, recursive = TRUE)
+    path <- file.path(dir, "toy", "inst", "biocjobs", "toy-normalize.yaml")
+    spec <- yaml::read_yaml(path)
+    spec$options <- c(spec$options, list(
+        list(name = "tag", type = "string", required = FALSE, label = "Tag"),
+        list(name = "top_n", type = "integer", required = FALSE,
+             label = "Top N"),
+        list(name = "flag", type = "boolean", required = FALSE,
+             label = "Flag")))
+    yaml::write_yaml(spec, path)
+    path
+}

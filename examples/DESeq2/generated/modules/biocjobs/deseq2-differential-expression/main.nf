@@ -22,7 +22,7 @@ process DESEQ2_DIFFERENTIAL_EXPRESSION {
     // prefilter: Pre-filter low-count genes (boolean; default in spec: true)
     // prefilter_min_count: Pre-filter minimum count (integer; default in spec: 10)
     // prefilter_min_samples: Pre-filter minimum samples (integer; default in spec: 0)
-    tuple val(meta), path(counts), path(coldata), val(design), val(contrast_factor), val(contrast_numerator), val(contrast_denominator), val(alpha), val(shrinkage), val(prefilter), val(prefilter_min_count), val(prefilter_min_samples)
+    tuple val(meta), path(counts, stageAs: 'inputs/*'), path(coldata, stageAs: 'inputs/*'), val(design), val(contrast_factor), val(contrast_numerator), val(contrast_denominator), val(alpha), val(shrinkage), val(prefilter), val(prefilter_min_count), val(prefilter_min_samples)
 
     output:
     tuple val(meta), path('results.tsv'), emit: results
