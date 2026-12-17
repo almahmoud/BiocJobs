@@ -412,9 +412,11 @@ annotated with types/defaults from the spec) travel in one wide tuple
 input, outputs under stable `emit:` names, resource directives, and a
 `stub:` block so pipelines can be smoke-tested with `-stub-run` before
 touching real data. Input files are staged under `inputs/` with their
-original names, so an output cannot overwrite one. File paths reach the
-script escaped by Nextflow, so any file name works; option values reach it
-single-quoted, so an option value must not contain a single quote.
+original names, so an output cannot overwrite one, but two file inputs
+with the same name collide. File paths reach the script escaped by
+Nextflow, which leaves `{ } * ? [` alone, so file names containing them
+are not supported; option values reach it single-quoted, so an option
+value must not contain a single quote.
 
 By default the module follows the nf-core convention: the input tuple is
 led by a `meta` map (`tuple val(meta), path(...), val(...)`), each output is

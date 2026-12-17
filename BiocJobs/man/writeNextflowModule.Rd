@@ -47,9 +47,11 @@ emitted as \verb{tuple val(meta), path(...)} so that map flows on to the next
 process, and the process \code{tag} is \verb{$\{meta.id\}}. Input files are staged
 under \verb{inputs/} in the task work directory with their original names, so
 an output cannot overwrite an input and an index file stays next to the
-file it indexes. File paths are passed as Nextflow shell-escapes them,
-so any file name works. Option values are passed in single quotes, so an
-option value must not contain one; pass \code{null}, \verb{[]} or \code{''} to leave an
+file it indexes, but two file inputs with the same name collide there.
+File paths are passed as Nextflow shell-escapes them, which leaves
+\verb{\{ \} * ? [} alone, so file names containing them are not supported.
+Option values are passed in single quotes, so an option value must not
+contain one; pass \code{null}, \verb{[]} or \code{''} to leave an
 option declared \code{required: false} without a default unset.
 
 The module is named \verb{<namespace>/<job name>}. Its version, description

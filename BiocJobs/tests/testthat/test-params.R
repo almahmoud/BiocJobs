@@ -152,6 +152,9 @@ test_that("generators leave unset optional options out of the command", {
     shell <- strsplit(nf, '"""', fixed = TRUE)[[1L]][2L]
     expect_false(grepl("--tag", shell, fixed = TRUE))
     expect_false(grepl(" in [null", shell, fixed = TRUE))
+    ## The module README example leaves the optional option unset.
+    readme <- .nextflowReadme(job, "biocjobs", "x/y:1", meta = TRUE)
+    expect_match(readme, "\n            null,?\n")
 
     gx <- paste(as.character(galaxyTool(job)), collapse = "\n")
     expect_match(gx, "#if str($tag) not in", fixed = TRUE)
