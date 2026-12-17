@@ -33,7 +33,29 @@ test_that("required options have no WDL default; optional inputs guarded", {
     expect_match(text, "if defined(matrix)", fixed = TRUE)
 })
 
-test_that("nextflowModule renders a complete process", {
+test_that("Nextflow leaves out an optional file input passed as []", {
+    spec <- toy_spec_list()
+    spec$inputs[[1L]]$required <- FALSE
+    job <- as_job(spec)
+    nf <- .nextflowModule(job, image = "x/y:1")
+    expect_match(nf, "def _args_matrix = matrix ? \"--matrix ${matrix}\" : ''\n",
+                 fixed = TRUE)
+    expect_match(nf, "    ${_args_matrix} \\\\\n", fixed = TRUE)
+    expect_match(nf, "optional; [] leaves it out", fixed = TRUE)
+    shell <- strsplit(nf, '"""', fixed = TRUE)[[1L]][2L]
+    expect_false(grepl("--matrix", shell, fixed = TRUE))
+    expect_match(.nextflowReadme(job, "biocjobs", "x/y:1", meta = TRUE),
+                 "Pass `[]` for an optional file input", fixed = TRUE)
+})
+
+test_that("writeNextflowModule refuses a dir that is a file", {
+    f <- tempfile(fileext = ".nf")
+    file.create(f)
+    expect_error(writeNextflowModule(toy_job(), f, image = "x/y:1"),
+                 "is a file")
+})
+
+test_that(".nextflowModule renders a complete process", {
     text <- .nextflowModule(toy_job(), image = "example/image:1")
     expect_match(text, "process TOY_NORMALIZE \\{")
     expect_match(text, "container 'example/image:1'", fixed = TRUE)
@@ -343,21 +365,17 @@ test_that("a test case giving several values for an input is skipped", {
     expect_true(any(grepl("toy-normalize - stub", nft, fixed = TRUE)))
 })
 
-test_that("a test case leaving out an optional input is skipped", {
+test_that("a test case leaving out an optional file input passes []", {
     spec <- toy_spec_list()
     spec$inputs[[2L]] <- list(name = "extra", format = "tsv",
                               required = FALSE)
     dir <- file.path(tempfile("nfmod_"), "toy-normalize")
-    expect_warning(writeNextflowModule(as_job(spec), dir, image = "x/y:1"),
-                   "test 1 gives no single value for 'extra'", fixed = TRUE)
-    expect_true(file.exists(file.path(dir, "main.nf")))
+    expect_no_warning(writeNextflowModule(as_job(spec), dir,
+                                          image = "x/y:1"))
     nft <- readLines(file.path(dir, "tests", "main.nf.test"))
-    expect_false(any(grepl("test 1", nft, fixed = TRUE)))
-    expect_true(any(grepl("toy-normalize - stub", nft, fixed = TRUE)))
-    ## The stub stands the test file in for the input it was not given.
-    expect_true(any(grepl(paste0('data/matrix.tsv"), ',
-                                 'file("${moduleTestDir}/main.nf.test"), '),
-                          nft, fixed = TRUE)))
+    expect_true(any(grepl("toy-normalize - test 1", nft, fixed = TRUE)))
+    expect_equal(sum(grepl('data/matrix.tsv"), [], ', nft, fixed = TRUE)),
+                 2L)
 })
 
 test_that("a job without tests still gets a stub test", {

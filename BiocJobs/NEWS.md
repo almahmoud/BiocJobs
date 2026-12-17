@@ -23,10 +23,10 @@
   registry. The directory includes nf-test tests generated from the
   specification's `tests:`, plus a `-stub` test. Writing strips a
   `https://doi.org/` or `doi:` prefix from the citation DOI, and stops on
-  a job version that is not `MAJOR.MINOR.PATCH`, a job name that does not
-  start with a lowercase letter or contains `.`, an invalid namespace or a
-  DOI not of the form `10.NNNN/suffix`, which the registry or a
-  pipeline's `include` rejects.
+  a job version that is not `MAJOR.MINOR.PATCH` (optionally with a
+  `-prerelease` suffix), a job name that does not start with a lowercase
+  letter or contains `.`, an invalid namespace or a DOI not of the form
+  `10.NNNN/suffix`, which the registry or a pipeline's `include` rejects.
 * Breaking: the module directory is the only Nextflow output.
   `nextflowModule()` is no longer exported, `biocjobsCLI() nextflow`
   writes the module directory named by `--out` (default `./<job>/`)
@@ -39,7 +39,7 @@
   names under `inputs/` instead of being staged as
   `<input option>.<format>`, so an index such as a `.tbi` stays beside its
   `.vcf.gz` and an output cannot overwrite an input; two file inputs with
-  the same name collide. File paths reach the script as `${x}`, escaped by
+  the same name collide. Pass `[]` to leave an optional file input out. File paths reach the script as `${x}`, escaped by
   Nextflow, so file names containing `{ } * ? [` are not supported, and
   option values as plain single-quoted `'${x}'`, so an option value
   containing a single quote, which earlier modules escaped, now breaks the
