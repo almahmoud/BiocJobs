@@ -13,21 +13,25 @@ include { DESEQ2_DIFFERENTIAL_EXPRESSION } from 'biocjobs/deseq2-differential-ex
 
 workflow {
     DESEQ2_DIFFERENTIAL_EXPRESSION(
-        [ [id: 'sample1'], file(params.counts), file(params.coldata) ],
-        params.design,
-        params.contrast_factor,
-        params.contrast_numerator,
-        params.contrast_denominator,
-        params.alpha,
-        params.shrinkage,
-        params.prefilter,
-        params.prefilter_min_count,
-        params.prefilter_min_samples
+        [
+            [id: 'sample1'],
+            file(params.counts),
+            file(params.coldata),
+            params.design,
+            params.contrast_factor,
+            params.contrast_numerator,
+            params.contrast_denominator,
+            params.alpha,
+            params.shrinkage,
+            params.prefilter,
+            params.prefilter_min_count,
+            params.prefilter_min_samples
+        ]
     )
 }
 ```
 
-Inputs are positional: the files, then every option in the order `meta.yml` lists them.
+The input is one tuple, its elements positional: the meta map, the files, then every option, in the order `meta.yml` lists them.
 
 ## Dependencies
 

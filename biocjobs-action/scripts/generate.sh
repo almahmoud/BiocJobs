@@ -112,7 +112,7 @@ for i in "${!names[@]}"; do
     done
     # A module directory (main.nf, meta.yml, README.md, tests/), as
     # the Nextflow module registry expects.
-    if ! cli nextflow "$pkg" "$job" --dir "$out/$job/nextflow" \
+    if ! cli nextflow "$pkg" "$job" --out "$out/$job/nextflow" \
         ${flags[@]+"${flags[@]}"}; then
         echo "::error::Generating the Nextflow module of $job failed (see the error above)."
         exit 1

@@ -11,16 +11,7 @@ nextflow_process {
         when {
             process {
                 """
-                input[0] = [ [id: 'test'], file("${moduleTestDir}/data/counts.tsv"), file("${moduleTestDir}/data/coldata.tsv") ]
-                input[1] = '~ condition'
-                input[2] = 'condition'
-                input[3] = 'treated'
-                input[4] = 'control'
-                input[5] = 0.1
-                input[6] = 'apeglm'
-                input[7] = true
-                input[8] = 10
-                input[9] = 0
+                input[0] = [ [id: 'test'], file("${moduleTestDir}/data/counts.tsv"), file("${moduleTestDir}/data/coldata.tsv"), '~ condition', 'condition', 'treated', 'control', 0.1, 'apeglm', true, 10, 0 ]
                 """
             }
         }
@@ -41,16 +32,7 @@ nextflow_process {
         when {
             process {
                 """
-                input[0] = [ [id: 'test'], file("${moduleTestDir}/data/counts.tsv"), file("${moduleTestDir}/data/coldata.tsv") ]
-                input[1] = '~ condition'
-                input[2] = 'condition'
-                input[3] = 'treated'
-                input[4] = 'control'
-                input[5] = 0.1
-                input[6] = 'apeglm'
-                input[7] = true
-                input[8] = 10
-                input[9] = 0
+                input[0] = [ [id: 'test'], file("${moduleTestDir}/data/counts.tsv"), file("${moduleTestDir}/data/coldata.tsv"), '~ condition', 'condition', 'treated', 'control', 0.1, 'apeglm', true, 10, 0 ]
                 """
             }
         }

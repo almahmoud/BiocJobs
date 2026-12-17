@@ -30,7 +30,7 @@ names(jobs)
 issues <- validateJob(jobs[[1]])      # biocjobsCLI(c("validate", toy))
 length(issues)                        # 0 => the CLI would exit 0
 
-## biocjobsCLI(c("nextflow", toy, "toy-normalize", "--dir", dir))
+## biocjobsCLI(c("nextflow", toy, "toy-normalize", "--out", dir))
 dir <- file.path(tempdir(), "toy-normalize")
 writeNextflowModule(jobs[[1]], dir)
 list.files(dir)

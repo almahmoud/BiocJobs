@@ -319,7 +319,7 @@ Rscript -e 'BiocJobs::biocjobsCLI()' list     /path/to/pkg
 Rscript -e 'BiocJobs::biocjobsCLI()' run <pkg> my-analysis --counts c.tsv
 Rscript -e 'BiocJobs::biocjobsCLI()' galaxy   <pkg> my-analysis --out tool.xml
 Rscript -e 'BiocJobs::biocjobsCLI()' tes      <pkg> my-analysis --out task.json
-Rscript -e 'BiocJobs::biocjobsCLI()' nextflow <pkg> my-analysis --dir my-analysis
+Rscript -e 'BiocJobs::biocjobsCLI()' nextflow <pkg> my-analysis --out my-analysis
 Rscript -e 'BiocJobs::biocjobsCLI()' wdl      <pkg> my-analysis --out task.wdl
 Rscript -e 'BiocJobs::biocjobsCLI()' manifest /path/to/pkg --out manifest.json
 ```
@@ -425,9 +425,9 @@ writeNextflowModule(job, dir)
 list.files(dir)
 ```
 
-`main.nf` holds one `process`: the file inputs arrive in one
-`tuple val(meta), path(...)` input, options are `val` inputs annotated with
-their types and defaults, outputs are emitted under their declared names
+`main.nf` holds one `process`: the file inputs and options arrive in one
+`tuple val(meta), path(...), val(...)` input, each element annotated with
+its type and default, outputs are emitted under their declared names
 together with `meta`, resources become directives, and a `stub:` block
 supports `-stub-run`. It is short enough to show in full:
 
@@ -436,9 +436,9 @@ cat(readLines(file.path(dir, "main.nf")), sep = "\n")
 ```
 
 Two things to know when calling the module: process inputs are
-**positional** (Nextflow has no named process-input syntax), so the calling
-workflow passes the file inputs and then every option in the order they
-appear in the specification; and each option is a required `val` with no
+**positional** (Nextflow has no named process-input syntax), so each tuple
+the calling workflow passes holds the meta map, the file inputs and then
+every option in the order they appear in the specification; and each option is a required `val` with no
 in-module default, its spec default shown in a comment. Reordering options
 in a future spec version therefore changes the call signature; bump the
 job's `version:` when you do. A calling workflow:
@@ -447,15 +447,15 @@ job's `version:` when you do. A calling workflow:
 include { TOY_NORMALIZE } from 'biocjobs/toy-normalize'
 
 workflow {
-    ch = channel.of([ [id: 'sample1'], file(params.matrix) ])
-    TOY_NORMALIZE(ch, 'log2', false, 1.0)
+    ch = channel.of([ [id: 'sample1'], file(params.matrix), 'log2', false, 1.0 ])
+    TOY_NORMALIZE(ch)
     TOY_NORMALIZE.out.normalized.view()   // [ [id:sample1], normalized.tsv ]
 }
 ```
 
 Pass `meta = FALSE` to `writeNextflowModule()` for pipelines that do not use
-meta maps; the module then takes plain `path` inputs and tags with the first
-input file's name.
+meta maps; the tuple then starts with the files and the module tags with
+the first input file's name.
 
 ## WDL
 
