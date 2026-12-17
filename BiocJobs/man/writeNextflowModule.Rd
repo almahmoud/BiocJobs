@@ -52,14 +52,17 @@ File paths are passed as Nextflow shell-escapes them, which leaves
 \verb{\{ \} * ? [} alone, so file names containing them are not supported.
 Option values are passed in single quotes, so an option value must not
 contain one; pass \code{null}, \verb{[]} or \code{''} to leave an
-option declared \code{required: false} without a default unset.
+option declared \code{required: false} without a default unset, and \verb{[]} to
+leave out a file input declared \code{required: false}.
 
 The module is named \verb{<namespace>/<job name>}. Its version, description
 and license come from the job specification. A job whose name does not
 start with a lowercase letter or contains \code{.}, whose version is not
-\code{MAJOR.MINOR.PATCH} or whose citation DOI is not of the form
-\verb{10.NNNN/suffix} is refused with an error before any file is written, as
-the registry or a pipeline including the module would refuse it.
+\code{MAJOR.MINOR.PATCH}, optionally with a \code{-prerelease} suffix, or whose
+citation DOI is not of the form \verb{10.NNNN/suffix} is refused with an
+error before any file is written, as the registry or a pipeline
+including the module would refuse it. So is a \code{dir} that names an
+existing file.
 }
 \examples{
 toy <- system.file("examples", "toy", package = "BiocJobs")

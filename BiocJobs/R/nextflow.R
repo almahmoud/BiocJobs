@@ -65,7 +65,8 @@
                     "optional; null, [] or '' leaves it unset")
             paste(extras, collapse = "; ")
         } else {
-            e$format
+            paste(c(e$format, if (isFALSE(e$required))
+                "optional; [] leaves it out"), collapse = "; ")
         }
         sprintf("// %s: %s (%s)", .nfVar(e$name),
                 .oneline(e$label %||% e$name), note)
@@ -101,14 +102,26 @@
     ## decided before the shell string, which then only references the
     ## result. The leading `_` keeps the variable apart from every input
     ## and option, whose names start with a letter.
-    opt_args <- unlist(lapply(job$options, function(o)
-        if (.optionalNoDefault(o))
-            sprintf("def _args_%s = %s in [null, '', []] ? '' : \"--%s '${%s}'\"",
-                    .nfVar(o$name), .nfVar(o$name), o$name, .nfVar(o$name))))
+    ## An optional file input passed as [] renders empty, which would leave
+    ## its flag without a value, so its flag is decided the same way.
+    opt_args <- c(
+        unlist(lapply(job$inputs, function(e)
+            if (isFALSE(e$required))
+                sprintf("def _args_%s = %s ? \"--%s ${%s}\" : ''",
+                        .nfVar(e$name), .nfVar(e$name), e$name,
+                        .nfVar(e$name)))),
+        unlist(lapply(job$options, function(o)
+            if (.optionalNoDefault(o))
+                sprintf("def _args_%s = %s in [null, '', []] ? '' : \"--%s '${%s}'\"",
+                        .nfVar(o$name), .nfVar(o$name), o$name,
+                        .nfVar(o$name)))))
     script <- c(
         sprintf("Rscript -e '%s' \\\\", .execExpr(job)),
         vapply(job$inputs, function(e)
-            sprintf("    --%s ${%s} \\\\", e$name, .nfVar(e$name)), ""),
+            if (isFALSE(e$required))
+                sprintf("    ${_args_%s} \\\\", .nfVar(e$name))
+            else
+                sprintf("    --%s ${%s} \\\\", e$name, .nfVar(e$name)), ""),
         vapply(job$options, function(o)
             if (.optionalNoDefault(o))
                 sprintf("    ${_args_%s} \\\\", .nfVar(o$name))
@@ -285,6 +298,9 @@
                if (meta) "the meta map, ",
                "the files, then every option, in the order `meta.yml` ",
                "lists them.",
+               if (any(vapply(job$inputs, function(e) isFALSE(e$required),
+                              NA)))
+                   " Pass `[]` for an optional file input to leave it out.",
                if (length(job$options))
                    paste0(" Options show their spec defaults; give each a ",
                           "value, as `null` leaves unset only an option ",
@@ -323,14 +339,17 @@
 #' `{ } * ? [` alone, so file names containing them are not supported.
 #' Option values are passed in single quotes, so an option value must not
 #' contain one; pass `null`, `[]` or `''` to leave an
-#' option declared `required: false` without a default unset.
+#' option declared `required: false` without a default unset, and `[]` to
+#' leave out a file input declared `required: false`.
 #'
 #' The module is named `<namespace>/<job name>`. Its version, description
 #' and license come from the job specification. A job whose name does not
 #' start with a lowercase letter or contains `.`, whose version is not
-#' `MAJOR.MINOR.PATCH` or whose citation DOI is not of the form
-#' `10.NNNN/suffix` is refused with an error before any file is written, as
-#' the registry or a pipeline including the module would refuse it.
+#' `MAJOR.MINOR.PATCH`, optionally with a `-prerelease` suffix, or whose
+#' citation DOI is not of the form `10.NNNN/suffix` is refused with an
+#' error before any file is written, as the registry or a pipeline
+#' including the module would refuse it. So is a `dir` that names an
+#' existing file.
 #'
 #' @param job A `BiocJob` object, or path to a job YAML file.
 #' @param image Container image; defaults to the job's `container` field,
@@ -381,9 +400,13 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     version <- as.character(job$version %||% "0.1.0")
     if (!grepl("^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9_.-]+)?$", version))
         stop("job '", job$name, "': version '", version, "' is not ",
-             "semantic (MAJOR.MINOR.PATCH, e.g. '1.0.0'); quote it in the ",
-             "YAML so it is not read as a number", call. = FALSE)
+             "semantic (MAJOR.MINOR.PATCH with an optional -prerelease ",
+             "suffix, e.g. '1.0.0' or '1.0.0-rc.1'); quote it in the YAML so ",
+             "it is not read as a number", call. = FALSE)
     image <- image %||% job$container %||% .defaultContainer()
+    if (file.exists(dir) && !dir.exists(dir))
+        stop("'", dir, "' is a file; a Nextflow module is written to a ",
+             "directory", call. = FALSE)
     dir.create(dir, recursive = TRUE, showWarnings = FALSE)
     writeLines(.nextflowModule(job, image = image, meta = meta),
                file.path(dir, "main.nf"))

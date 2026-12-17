@@ -456,7 +456,8 @@ changes the call signature, so bump the job `version:` when you do.  Each
 option is a required `val` with no in-module default (its spec default is
 shown in a comment); supply all of them, typically wired to `params.*` in
 your pipeline config. Pass `null`, `[]` or `''` to leave an option declared
-`required: false` without a default unset.
+`required: false` without a default unset, and `[]` to leave out a file
+input declared `required: false`.
 
 ### WDL
 
