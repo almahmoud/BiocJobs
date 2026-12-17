@@ -144,6 +144,17 @@ runs:
           echo "::error::Cannot derive an image tag from '$GITHUB_REF_NAME'; set image-tag."
           exit 1
         fi
+        # The image gets the BiocJobs of the action version in use. Run from
+        # this repository's own checkout (uses: ./biocjobs-action), the action
+        # has no ref: use the commit under test instead. A vendored copy in
+        # another repository gets almahmoud/BiocJobs as before.
+        if [ -z "$ACTION_REF" ] && [ -f "$GITHUB_WORKSPACE/BiocJobs/DESCRIPTION" ]; then
+          biocjobs_repo=$GITHUB_REPOSITORY
+          biocjobs_ref=$GITHUB_SHA
+        else
+          biocjobs_repo=almahmoud/BiocJobs
+          biocjobs_ref=${ACTION_REF:-HEAD}
+        fi
         # A job that declares its container runs in it; an image is built only
         # for jobs that declare none, or declare the image built here.
         python -m pip install --quiet --disable-pip-version-check pyyaml
@@ -170,7 +181,8 @@ runs:
           echo "dockerfile=${DOCKERFILE:-$GITHUB_ACTION_PATH/Dockerfile}"
           echo "context=${CONTEXT:-$PACKAGE_DIR}"
           echo "base=$base"
-          echo "biocjobs-ref=${ACTION_REF:-HEAD}"
+          echo "biocjobs-repo=$biocjobs_repo"
+          echo "biocjobs-ref=$biocjobs_ref"
           echo "build=$build"
           echo "jobs-file=$jobs_file"
         } >> "$GITHUB_OUTPUT"
@@ -195,6 +207,7 @@ runs:
         file: ${{ steps.plan.outputs.dockerfile }}
         build-args: |
           BASE_IMAGE=${{ steps.plan.outputs.base }}
+          BIOCJOBS_REPO=${{ steps.plan.outputs.biocjobs-repo }}
           BIOCJOBS_REF=${{ steps.plan.outputs.biocjobs-ref }}
         load: true
         tags: ${{ steps.plan.outputs.name }}:${{ steps.plan.outputs.tag }}

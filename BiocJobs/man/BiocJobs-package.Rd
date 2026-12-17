@@ -33,7 +33,7 @@ Key entry points:
 \code{\link[=runJob]{runJob()}}, \code{\link[=jobCommand]{jobCommand()}}.
 \item Generators:
 \code{\link[=tesTask]{tesTask()}}, \code{\link[=writeTesTask]{writeTesTask()}}, \code{\link[=galaxyTool]{galaxyTool()}},
-\code{\link[=writeGalaxyTool]{writeGalaxyTool()}}, \code{\link[=nextflowModule]{nextflowModule()}},
+\code{\link[=writeGalaxyTool]{writeGalaxyTool()}}, \code{\link[=writeNextflowModule]{writeNextflowModule()}},
 \code{\link[=wdlTask]{wdlTask()}}, \code{\link[=htcondorSubmit]{htcondorSubmit()}}, \code{\link[=kubernetesJob]{kubernetesJob()}},
 \code{\link[=writeKubernetesJob]{writeKubernetesJob()}}, \code{\link[=jobManifest]{jobManifest()}}.
 \item Command line: \code{\link[=biocjobsCLI]{biocjobsCLI()}}.

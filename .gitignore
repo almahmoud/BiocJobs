@@ -12,3 +12,5 @@ Meta/
 .DS_Store
 __pycache__/
 *.kubeconfig
+.nf-test.log
+.nf-test/
