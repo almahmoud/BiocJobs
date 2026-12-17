@@ -145,9 +145,9 @@ test_that("generators leave unset optional options out of the command", {
     ## The flag is decided in the script: block before the shell string,
     ## which only references it; required options stay plain.
     nf <- .nextflowModule(job)
-    expect_match(nf, "def args_tag = tag in [null, '', []] ? '' : \"--tag '${tag}'\"\n",
+    expect_match(nf, "def _args_tag = tag in [null, '', []] ? '' : \"--tag '${tag}'\"\n",
                  fixed = TRUE)
-    expect_match(nf, "    ${args_tag} \\\\\n", fixed = TRUE)
+    expect_match(nf, "    ${_args_tag} \\\\\n", fixed = TRUE)
     expect_match(nf, "--method '${method}'", fixed = TRUE)
     shell <- strsplit(nf, '"""', fixed = TRUE)[[1L]][2L]
     expect_false(grepl("--tag", shell, fixed = TRUE))

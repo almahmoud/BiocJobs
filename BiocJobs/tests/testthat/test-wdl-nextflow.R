@@ -51,8 +51,10 @@ test_that("nextflowModule renders a complete process", {
     ## The tag names the unit of work, not the process.
     expect_match(text, "tag \"${meta.id}\"", fixed = TRUE)
     expect_false(grepl("tag \"toy-normalize\"", text, fixed = TRUE))
-    ## Values are plain single-quoted references, no Groovy in the shell.
-    expect_match(text, "--matrix '${matrix}'", fixed = TRUE)
+    ## No Groovy in the shell string: file paths are left to Nextflow's own
+    ## shell escaping, option values are single-quoted.
+    expect_match(text, "--matrix ${matrix} ", fixed = TRUE)
+    expect_false(grepl("'${matrix}'", text, fixed = TRUE))
     expect_match(text, "--method '${method}'", fixed = TRUE)
     expect_false(grepl("replace(", text, fixed = TRUE))
     expect_match(text, "--normalized 'normalized.tsv'", fixed = TRUE)
@@ -73,6 +75,16 @@ test_that("Nextflow inputs stage under inputs/ so outputs cannot clobber them", 
         text <- .nextflowModule(toy_job(), image = "x/y:1", meta = meta)
         paths <- regmatches(text, gregexpr("path\\([a-z_]+[^)]*\\)", text))[[1L]]
         expect_identical(paths, "path(matrix, stageAs: 'inputs/*')")
+    }
+})
+
+test_that("Nextflow file inputs are left to Nextflow's shell escaping", {
+    ## Nextflow escapes a path interpolated into a script ('my file.tsv'
+    ## becomes my\ file.tsv); quoting it again would hand R the backslash.
+    for (meta in c(TRUE, FALSE)) {
+        text <- .nextflowModule(toy_job(), image = "x/y:1", meta = meta)
+        expect_match(text, "    --matrix ${matrix} \\\\\n", fixed = TRUE)
+        expect_match(text, "    --method '${method}' \\\\\n", fixed = TRUE)
     }
 })
 
