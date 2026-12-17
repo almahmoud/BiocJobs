@@ -91,7 +91,9 @@
                 else "path '%s', emit: %s", out_file(e), e$name), "")
 
     ## Nextflow shell-escapes a path interpolated into the script, so file
-    ## inputs are left unquoted: any file name reaches the script intact.
+    ## inputs are left unquoted. Its escaping leaves `{ } * ? [` alone, so
+    ## file names containing them are not supported (brace and glob
+    ## expansion).
     ## Option values are single-quoted so spaces and shell metacharacters
     ## such as `~` in a design formula reach the script intact; an option
     ## value containing a single quote is not supported.
@@ -231,6 +233,18 @@
     )
 }
 
+## An option's value for the README example: its spec default as a Groovy
+## literal, null when it may be left unset, else a params reference to set.
+.nfLiteral <- function(o) {
+    d <- o$default
+    if (is.null(d))
+        return(if (.optionalNoDefault(o)) "null"
+               else sprintf("params.%s", o$name))
+    if (is.logical(d)) tolower(as.character(d))
+    else if (is.numeric(d)) as.character(d)
+    else sprintf("'%s'", gsub("'", "\\\\'", d))
+}
+
 ## README.md of a module directory: what the job does and how to call it.
 .nextflowReadme <- function(job, namespace, image, meta) {
     proc <- .nextflowProcessName(job)
@@ -238,8 +252,7 @@
     elems <- c(if (meta) "[id: 'sample1']",
                vapply(job$inputs, function(e)
                    sprintf("file(params.%s)", e$name), ""),
-               vapply(job$options, function(o)
-                   sprintf("params.%s", o$name), ""))
+               vapply(job$options, .nfLiteral, ""))
     args <- if (length(elems) > 1L)
         c("[", paste0("    ", elems, c(rep(",", length(elems) - 1L), "")), "]")
     else elems
@@ -271,7 +284,11 @@
         paste0("The input is one tuple, its elements positional: ",
                if (meta) "the meta map, ",
                "the files, then every option, in the order `meta.yml` ",
-               "lists them."),
+               "lists them.",
+               if (length(job$options))
+                   paste0(" Options show their spec defaults; give each a ",
+                          "value, as `null` leaves unset only an option ",
+                          "without a default.")),
         "",
         "## Dependencies",
         "",
@@ -301,9 +318,11 @@
 #' process, and the process `tag` is `${meta.id}`. Input files are staged
 #' under `inputs/` in the task work directory with their original names, so
 #' an output cannot overwrite an input and an index file stays next to the
-#' file it indexes. File paths are passed as Nextflow shell-escapes them,
-#' so any file name works. Option values are passed in single quotes, so an
-#' option value must not contain one; pass `null`, `[]` or `''` to leave an
+#' file it indexes, but two file inputs with the same name collide there.
+#' File paths are passed as Nextflow shell-escapes them, which leaves
+#' `{ } * ? [` alone, so file names containing them are not supported.
+#' Option values are passed in single quotes, so an option value must not
+#' contain one; pass `null`, `[]` or `''` to leave an
 #' option declared `required: false` without a default unset.
 #'
 #' It also writes an [nf-test](https://www.nf-test.com) file,

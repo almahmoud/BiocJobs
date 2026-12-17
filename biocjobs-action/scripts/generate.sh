@@ -117,6 +117,11 @@ for i in "${!names[@]}"; do
         echo "::error::Generating the Nextflow module of $job failed (see the error above)."
         exit 1
     fi
+    # A BiocJobs older than the module layout writes one file here instead.
+    if [ ! -f "$out_host/$job/nextflow/main.nf" ]; then
+        echo "::error::No Nextflow module directory for $job: the BiocJobs in its container predates module directories; update it."
+        exit 1
+    fi
     echo "::endgroup::"
 done
 

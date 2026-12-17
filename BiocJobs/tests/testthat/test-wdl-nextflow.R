@@ -180,7 +180,12 @@ test_that("writeNextflowModule writes the registry module layout", {
     ## The usage example passes the one tuple.
     expect_true(any(grepl("^        \\[$", readme)))
     expect_true(any(grepl("[id: 'sample1'],", readme, fixed = TRUE)))
-    expect_true(any(grepl("params.pseudocount$", readme)))
+    ## Options show their spec defaults as literals, never a params value
+    ## that may be null.
+    expect_true(any(grepl("file(params.matrix),", readme, fixed = TRUE)))
+    expect_true(any(grepl("^            'log2',$", readme)))
+    expect_true(any(grepl("^            1$", readme)))
+    expect_false(any(grepl("params.pseudocount", readme, fixed = TRUE)))
 })
 
 test_that("writeNextflowModule writes nf-test tests from the spec", {

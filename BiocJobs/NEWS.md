@@ -38,10 +38,12 @@
   ...`) instead of separate `val` inputs. Input files keep their original
   names under `inputs/` instead of being staged as
   `<input option>.<format>`, so an index such as a `.tbi` stays beside its
-  `.vcf.gz` and an output cannot overwrite an input. File paths reach the
-  script as `${x}`, escaped by Nextflow, and option values as plain
-  single-quoted `'${x}'`, so an option value containing a single quote,
-  which earlier modules escaped, now breaks the command.
+  `.vcf.gz` and an output cannot overwrite an input; two file inputs with
+  the same name collide. File paths reach the script as `${x}`, escaped by
+  Nextflow, so file names containing `{ } * ? [` are not supported, and
+  option values as plain single-quoted `'${x}'`, so an option value
+  containing a single quote, which earlier modules escaped, now breaks the
+  command.
 * Options may be declared `required: false` without a `default`: they are
   then optional, left off the generated commands when unset, and `NULL` in
   `jobParams()`.

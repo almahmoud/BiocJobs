@@ -438,8 +438,9 @@ cat(readLines(file.path(dir, "main.nf")), sep = "\n")
 Two things to know when calling the module: process inputs are
 **positional** (Nextflow has no named process-input syntax), so each tuple
 the calling workflow passes holds the meta map, the file inputs and then
-every option in the order they appear in the specification; and each option is a required `val` with no
-in-module default, its spec default shown in a comment. Reordering options
+every option in the order they appear in the specification; and each
+option is a required `val` with no in-module default, its spec default
+shown in a comment. Reordering options
 in a future spec version therefore changes the call signature; bump the
 job's `version:` when you do. A calling workflow:
 

@@ -17,21 +17,21 @@ workflow {
             [id: 'sample1'],
             file(params.counts),
             file(params.coldata),
-            params.design,
+            '~ condition',
             params.contrast_factor,
             params.contrast_numerator,
             params.contrast_denominator,
-            params.alpha,
-            params.shrinkage,
-            params.prefilter,
-            params.prefilter_min_count,
-            params.prefilter_min_samples
+            0.1,
+            'apeglm',
+            true,
+            10,
+            0
         ]
     )
 }
 ```
 
-The input is one tuple, its elements positional: the meta map, the files, then every option, in the order `meta.yml` lists them.
+The input is one tuple, its elements positional: the meta map, the files, then every option, in the order `meta.yml` lists them. Options show their spec defaults; give each a value, as `null` leaves unset only an option without a default.
 
 ## Dependencies
 
