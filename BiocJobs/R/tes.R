@@ -31,9 +31,13 @@
     for (e in job$outputs)
         params[[e$name]] <- file.path(workdir, "outputs",
                                       .defaultFileName(e$name, e$format))
-    for (o in job$options)
-        params[[o$name]] <- options[[o$name]] %||% o$default %||%
-            sprintf("{{options.%s}}", o$name)
+    for (o in job$options) {
+        ## An optional option with no default is left out of the command.
+        value <- options[[o$name]] %||% o$default %||%
+            if (isTRUE(o$required)) sprintf("{{options.%s}}", o$name)
+        if (!is.null(value))
+            params[[o$name]] <- value
+    }
     params
 }
 

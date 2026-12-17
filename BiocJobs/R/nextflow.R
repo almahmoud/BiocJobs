@@ -43,6 +43,10 @@
     image <- image %||% job$container %||% .defaultContainer()
     proc <- .nextflowProcessName(job)
     out_file <- function(e) .defaultFileName(e$name, e$format)
+    ## Original names under inputs/: an output cannot overwrite an input
+    ## through its staging symlink, and an index file stays beside the file
+    ## it indexes.
+    in_path <- function(e) sprintf("%s, stageAs: 'inputs/*'", .nfVar(e$name))
 
     comment_for <- function(e, kind) {
         note <- if (identical(kind, "option")) {
@@ -56,7 +60,9 @@
                            if (is.logical(e$default))
                                tolower(as.character(e$default))
                            else e$default),
-                if (isTRUE(e$required)) "required")
+                if (isTRUE(e$required)) "required"
+                else if (.optionalNoDefault(e))
+                    "optional; [] or '' leaves it unset")
             paste(extras, collapse = "; ")
         } else {
             e$format
@@ -69,7 +75,7 @@
     ## options, each element annotated on its own comment line.
     parts <- c(if (meta) "val(meta)",
                vapply(job$inputs, function(e)
-                   sprintf("path(%s)", .nfVar(e$name)), ""),
+                   sprintf("path(%s)", in_path(e)), ""),
                vapply(job$options, function(o)
                    sprintf("val(%s)", .nfVar(o$name)), ""))
     inputs <- c(
@@ -87,10 +93,22 @@
     ## Values are single-quoted so spaces and shell metacharacters such as
     ## `~` in a design formula reach the script intact. A value containing
     ## a single quote is not supported.
+    ## Process inputs cannot be null, so [] or '' leaves an optional option
+    ## unset: its whole flag is decided before the shell string, which then
+    ## only references the result.
+    opt_args <- unlist(lapply(job$options, function(o)
+        if (.optionalNoDefault(o))
+            sprintf("def args_%s = %s in [null, '', []] ? '' : \"--%s '${%s}'\"",
+                    .nfVar(o$name), .nfVar(o$name), o$name, .nfVar(o$name))))
     script <- c(
         sprintf("Rscript -e '%s' \\\\", .execExpr(job)),
-        vapply(c(job$inputs, job$options), function(e)
+        vapply(job$inputs, function(e)
             sprintf("    --%s '${%s}' \\\\", e$name, .nfVar(e$name)), ""),
+        vapply(job$options, function(o)
+            if (.optionalNoDefault(o))
+                sprintf("    ${args_%s} \\\\", .nfVar(o$name))
+            else
+                sprintf("    --%s '${%s}' \\\\", o$name, .nfVar(o$name)), ""),
         vapply(job$outputs, function(e)
             sprintf("    --%s '%s' \\\\", e$name, out_file(e)), "")
     )
@@ -130,13 +148,14 @@
         sprintf("process %s {", proc),
         indent(directives, 4),
         "",
-        "    input:",
-        indent(inputs, 4),
-        "",
+        ## A job without inputs or options (meta = FALSE) has no input
+        ## block: an empty one does not parse.
+        if (length(parts)) c("    input:", indent(inputs, 4), ""),
         "    output:",
         indent(outputs, 4),
         "",
         "    script:",
+        indent(opt_args, 4),
         "    \"\"\"",
         indent(script, 4),
         "    \"\"\"",
@@ -276,9 +295,12 @@
 #' smoke-tested with `-stub-run`. By default the module follows the
 #' nf-core convention: that tuple is led by a `meta` map, every output is
 #' emitted as `tuple val(meta), path(...)` so that map flows on to the next
-#' process, and the process `tag` is `${meta.id}`. Input files keep their
-#' original names in the work directory, and every value is passed to the
-#' script in single quotes, so a value must not contain one.
+#' process, and the process `tag` is `${meta.id}`. Input files are staged
+#' under `inputs/` in the task work directory with their original names, so
+#' an output cannot overwrite an input and an index file stays next to the
+#' file it indexes. Every value is passed to the script in single quotes,
+#' so a value must not contain one; pass `[]` or `''` to leave an option
+#' declared `required: false` without a default unset.
 #'
 #' It also writes an [nf-test](https://www.nf-test.com) file,
 #' `tests/main.nf.test`, with the files the job's tests reference staged
@@ -459,7 +481,10 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     }
     opts <- vapply(job$options, function(o) {
         v <- tc$options[[o$name]] %||% o$default
-        if (length(v) == 1L) .nfTestValue(v, o) else .nfTestLiteral(o$name)
+        ## '' is how the module leaves an optional option unset.
+        if (length(v) == 1L) .nfTestValue(v, o)
+        else if (is.null(v) && .optionalNoDefault(o)) "''"
+        else .nfTestLiteral(o$name)
     }, "")
     ## The module takes one input: a tuple, or the lone element itself.
     parts <- c(if (meta) "[id: 'test']",
@@ -503,16 +528,18 @@ writeNextflowModule <- function(job, dir, image = NULL, meta = TRUE,
     clash <- unique(basename(staged)[duplicated(basename(staged))])
     cases <- lapply(seq_along(job$tests), function(i) {
         tc <- job$tests[[i]]
-        ## main.nf takes one value for every input and option, so a case
-        ## that leaves one out, or gives several, cannot run as an nf-test;
+        ## main.nf takes one value for every input and option (an optional
+        ## option without a default may be left out), so a case that leaves
+        ## one out, or gives several, cannot run as an nf-test;
         ## the stub test still covers the job.
         names_of <- function(x) vapply(x, `[[`, "", "name")
         left_out <- c(
             names_of(Filter(function(e) length(tc$inputs[[e$name]]) != 1L,
                             job$inputs)),
-            names_of(Filter(function(o)
-                length(tc$options[[o$name]] %||% o$default) != 1L,
-                job$options)))
+            names_of(Filter(function(o) {
+                v <- tc$options[[o$name]] %||% o$default
+                length(v) != 1L && !(is.null(v) && .optionalNoDefault(o))
+            }, job$options)))
         if (length(left_out)) {
             warning("job '", job$name, "': test ", i, " gives no single ",
                     "value for ", paste0("'", left_out, "'", collapse = ", "),

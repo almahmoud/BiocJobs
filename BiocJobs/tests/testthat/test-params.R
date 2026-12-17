@@ -101,3 +101,59 @@ test_that("numeric option bounds are enforced at runtime", {
     hi <- list(name = "n", type = "integer", min = 1)
     expect_error(BiocJobs:::.coerceValue("0", hi), "below the minimum")
 })
+
+test_that("options with `required: false` and no default parse to NULL", {
+    yaml_path <- toy_optional_yaml()
+    on.exit(unlink(yaml_path))
+    mat <- toy_matrix_file()
+    old <- Sys.getenv("BIOCJOBS_SPEC", unset = NA)
+    Sys.setenv(BIOCJOBS_SPEC = yaml_path)
+    on.exit(if (is.na(old)) Sys.unsetenv("BIOCJOBS_SPEC")
+            else Sys.setenv(BIOCJOBS_SPEC = old), add = TRUE)
+
+    expect_identical(validateJob(readJob(yaml_path)), validateJob(toy_job()))
+
+    params <- jobParams("toy", "toy-normalize", args = c("--matrix", mat))
+    expect_true(all(c("tag", "top_n") %in% names(params)))
+    expect_null(params$tag)
+    expect_null(params$top_n)
+
+    params <- jobParams("toy", "toy-normalize",
+                        args = c("--matrix", mat, "--tag", "x",
+                                 "--top_n", "5"))
+    expect_identical(params$tag, "x")
+    expect_identical(params$top_n, 5L)
+})
+
+test_that("generators leave unset optional options out of the command", {
+    job <- readJob(toy_optional_yaml())
+    task <- tesTask(job, image = "i", bootstrap = FALSE)
+    cmd <- paste(unlist(task$executors[[1]]$command), collapse = " ")
+    expect_false(grepl("--tag|--top_n|options.tag", cmd))
+    task <- tesTask(job, image = "i", bootstrap = FALSE,
+                    options = list(tag = "x"))
+    expect_match(paste(unlist(task$executors[[1]]$command), collapse = " "),
+                 "--tag x", fixed = TRUE)
+
+    wdl <- wdlTask(job)
+    expect_match(wdl, "String? tag", fixed = TRUE)
+    expect_match(wdl, "Int? top_n", fixed = TRUE)
+    expect_match(wdl, "if defined(tag) then \"--tag \"", fixed = TRUE)
+    expect_match(wdl, "sub(select_first([tag])", fixed = TRUE)
+    expect_match(wdl, "(if select_first([flag]) then", fixed = TRUE)
+
+    ## The flag is decided in the script: block before the shell string,
+    ## which only references it; required options stay plain.
+    nf <- .nextflowModule(job)
+    expect_match(nf, "def args_tag = tag in [null, '', []] ? '' : \"--tag '${tag}'\"\n",
+                 fixed = TRUE)
+    expect_match(nf, "    ${args_tag} \\\\\n", fixed = TRUE)
+    expect_match(nf, "--method '${method}'", fixed = TRUE)
+    shell <- strsplit(nf, '"""', fixed = TRUE)[[1L]][2L]
+    expect_false(grepl("--tag", shell, fixed = TRUE))
+    expect_false(grepl(" in [null", shell, fixed = TRUE))
+
+    gx <- paste(as.character(galaxyTool(job)), collapse = "\n")
+    expect_match(gx, "#if str($tag) not in", fixed = TRUE)
+    expect_match(gx, "optional=\"true\"", fixed = TRUE)
+})

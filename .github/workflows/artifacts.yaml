@@ -115,12 +115,16 @@ jobs:
           /opt/validators/bin/miniwdl check \
               "$EXAMPLE/generated/deseq2_differential_expression.wdl"
 
-      - name: Validate the Nextflow module with nextflow lint and module validate
+      - name: Validate the Nextflow modules with nextflow lint and module validate
         # module validate checks the directory layout and meta.yml against
-        # the schema the Nextflow module registry enforces on publish.
+        # the schema the Nextflow module registry enforces on publish. The
+        # committed VariantAnnotation module is checked too.
         run: |
-          nextflow lint "$EXAMPLE/generated/modules/biocjobs/$JOB/main.nf"
-          nextflow module validate "$EXAMPLE/generated/modules/biocjobs/$JOB"
+          for module in "$EXAMPLE/generated/modules/biocjobs/$JOB" \
+              examples/VariantAnnotation/generated/modules/biocjobs/variantannotation-extract-numeric-genotypes; do
+              nextflow lint "$module/main.nf"
+              nextflow module validate "$module"
+          done
 
       - name: Validate the Kubernetes Job with kubeconform
         run: |

@@ -218,7 +218,11 @@ options:
 
 Rules:
 
-- Every option needs either a `default` or `required: true`.
+- Every option needs a `default`, `required: true` or `required: false`.
+  With `required: false` and no `default` the option is optional: when it
+  is not supplied, no flag is passed and `jobParams()` returns `NULL` for
+  it (check with `is.null(params$name)`). Galaxy booleans cannot be unset,
+  so they are always passed.
 - Inputs, outputs, and options share **one** flag namespace; duplicate
   names across sections are validation errors.
 - `allow_chars` matters for string options holding R formulas: Galaxy's
@@ -413,7 +417,8 @@ A DSL2 module: one `process` whose file inputs (`path`) and options (`val`,
 annotated with types/defaults from the spec) travel in one wide tuple
 input, outputs under stable `emit:` names, resource directives, and a
 `stub:` block so pipelines can be smoke-tested with `-stub-run` before
-touching real data. Input files keep their original names, and every value
+touching real data. Input files are staged under `inputs/` with their
+original names, so an output cannot overwrite one, and every value
 reaches the script single-quoted.
 
 By default the module follows the nf-core convention: the input tuple is
@@ -462,7 +467,8 @@ the order they appear in the specification. Reordering options in a future spec 
 changes the call signature, so bump the job `version:` when you do.  Each
 option is a required `val` with no in-module default (its spec default is
 shown in a comment); supply all of them, typically wired to `params.*` in
-your pipeline config.
+your pipeline config. Process inputs cannot be `null`, so pass `[]` or `''`
+to leave an option declared `required: false` without a default unset.
 
 ### WDL
 
@@ -688,7 +694,7 @@ Galaxy tools declare only the container, not Bioconda package requirements.
 | `missing required input --counts` | Required input not supplied; inputs are required unless `required: false`. |
 | `unfilled template placeholder(s): --contrast_factor {{options.contrast_factor}}` | A generated TES, HTCondor or Kubernetes template ran with unfilled placeholders. |
 | `declared output(s) not produced: results` | Script exited 0 but didn't write an output. Write every declared output or fail loudly. |
-| `invalid job specification ... needs either a 'default' or 'required: true'` | Every option must be resolvable: give it a default or mark it required. |
+| `invalid job specification ... needs a 'default', 'required: true' or 'required: false'` | Every option must say what happens when it is absent: give it a default, mark it required, or mark it `required: false` to receive `NULL`. |
 | Galaxy strips `~` from my formula option | Declare `allow_chars: ["~"]` on that option and regenerate. |
 | `'name' cannot be exposed as a CLI subcommand` (note) | The name maps to an invalid R identifier (e.g. a reserved word). Rename the job if you want a CLI. |
 | Generated Galaxy test can't find files | Test file paths are relative to the package root and must exist at generation time; the generator stages them next to the XML. |

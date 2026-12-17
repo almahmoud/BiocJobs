@@ -39,8 +39,10 @@ test_that("nextflowModule renders a complete process", {
     expect_match(text, "container 'example/image:1'", fixed = TRUE)
     ## nf-core style: files and options in one meta-led tuple, outputs
     ## carry meta. Files keep their own names (no `name:`).
-    expect_match(text, paste0("tuple val(meta), path(matrix), val(method), ",
-                              "val(center), val(pseudocount)\n"), fixed = TRUE)
+    expect_match(text, paste0("tuple val(meta), ",
+                              "path(matrix, stageAs: 'inputs/*'), ",
+                              "val(method), val(center), val(pseudocount)\n"),
+                 fixed = TRUE)
     expect_false(grepl("name:", text, fixed = TRUE))
     expect_false(grepl("\n    val ", text))
     expect_match(text, "// method: ", fixed = TRUE)    # per-element comment
@@ -61,6 +63,17 @@ test_that("nextflowModule renders a complete process", {
     ## Stub touches every output.
     expect_match(text, "stub:", fixed = TRUE)
     expect_match(text, "touch 'normalized.tsv'", fixed = TRUE)
+})
+
+test_that("Nextflow inputs stage under inputs/ so outputs cannot clobber them", {
+    ## Inputs are symlinks: staged in the work directory root, an input file
+    ## named like an output (a previous normalized.tsv passed back in) would
+    ## be overwritten at its source when the job writes that output.
+    for (meta in c(TRUE, FALSE)) {
+        text <- .nextflowModule(toy_job(), image = "x/y:1", meta = meta)
+        paths <- regmatches(text, gregexpr("path\\([a-z_]+[^)]*\\)", text))[[1L]]
+        expect_identical(paths, "path(matrix, stageAs: 'inputs/*')")
+    }
 })
 
 test_that("wdlTask writes its file", {
@@ -100,8 +113,9 @@ test_that("WDL escapes shell metacharacters and placeholder introducers", {
 
 test_that("meta = FALSE emits plain paths and tags the first input file", {
     text <- .nextflowModule(toy_job(), image = "x/y:1", meta = FALSE)
-    expect_match(text, paste0("tuple path(matrix), val(method), val(center), ",
-                              "val(pseudocount)\n"), fixed = TRUE)
+    expect_match(text, paste0("tuple path(matrix, stageAs: 'inputs/*'), ",
+                              "val(method), val(center), val(pseudocount)\n"),
+                 fixed = TRUE)
     expect_match(text, "path 'normalized.tsv', emit: normalized", fixed = TRUE)
     expect_match(text, "tag \"${matrix.name}\"", fixed = TRUE)
     expect_false(grepl("meta", text, fixed = TRUE))
@@ -403,6 +417,10 @@ test_that("writeNextflowModule handles a job without inputs or options", {
     dir <- file.path(tempfile("nfmod_"), "toy")
     writeNextflowModule(as_job(spec), dir, image = "x/y:1", meta = FALSE)
     expect_true(file.exists(file.path(dir, "README.md")))
+    ## An empty input: block does not parse, so there is none.
+    nf <- readLines(file.path(dir, "main.nf"))
+    expect_false(any(grepl("input:", nf, fixed = TRUE)))
+    expect_true(any(grepl("output:", nf, fixed = TRUE)))
 })
 
 ## ---- HTCondor ----
@@ -491,4 +509,14 @@ test_that("registry images get a transport prefix, paths do not", {
         expect_match(out, paste0("container_image         = ", img),
                      fixed = TRUE)
     }
+})
+
+test_that("an optional option without a default is left unset with ''", {
+    dir <- file.path(tempfile("nfmod_"), "toy-normalize")
+    expect_no_warning(writeNextflowModule(readJob(toy_optional_yaml()), dir,
+                                          image = "x/y:1"))
+    nft <- readLines(file.path(dir, "tests", "main.nf.test"))
+    expect_true(any(grepl("toy-normalize - test 1", nft, fixed = TRUE)))
+    expect_true(any(grepl("'log2', false, 1, '', '', '' ]", nft,
+                          fixed = TRUE)))
 })

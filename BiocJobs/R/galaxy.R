@@ -199,7 +199,13 @@ galaxyTool <- function(job, pkg_version = NULL, biocjobs_version = NULL,
     for (o in job$options) {
         ## Numbers and booleans are shell-safe unquoted; quote the rest.
         quoted <- !o$type %in% c("integer", "float", "boolean")
-        lines <- c(lines, quote_val(o$name, quoted))
+        line <- quote_val(o$name, quoted)
+        ## Galaxy booleans always carry a value, so only the other types
+        ## can be left out.
+        if (.optionalNoDefault(o) && !identical(o$type, "boolean"))
+            line <- sprintf("#if str($%s) not in (\"\", \"None\")\n%s\n#end if",
+                            o$name, line)
+        lines <- c(lines, line)
     }
     for (e in job$outputs)
         lines <- c(lines, quote_val(e$name))
@@ -269,6 +275,8 @@ galaxyTool <- function(job, pkg_version = NULL, biocjobs_version = NULL,
         },
         stop("unsupported option type: ", o$type)
     )
+    if (.optionalNoDefault(o) && !identical(o$type, "boolean"))
+        xml2::xml_set_attr(p, "optional", "true")
     if (!is.null(o$help))
         xml2::xml_set_attr(p, "help", o$help)
     invisible(p)

@@ -11,6 +11,11 @@
 
 .OPTION_TYPES <- c("boolean", "choice", "string", "integer", "float")
 
+## An option declared `required: false` with no default: when unsupplied it
+## is not passed to the script, which then sees NULL.
+.optionalNoDefault <- function(o)
+    is.null(o$default) && isFALSE(o$required)
+
 #' Read a single job specification
 #'
 #' @param path Path to a job YAML file.
@@ -313,8 +318,12 @@ validateJob <- function(job) {
                 add("error", what, ": default '", o$default,
                     "' is not a valid ", o$type)
         }
-        if (is.null(o$default) && !isTRUE(o$required))
-            add("error", what, ": needs either a 'default' or 'required: true'")
+        if (!is.null(o$required) && !isTRUE(o$required) &&
+            !isFALSE(o$required))
+            add("error", what, ": 'required' must be true or false")
+        else if (is.null(o$default) && is.null(o$required))
+            add("error", what, ": needs a 'default', 'required: true' or ",
+                "'required: false'")
         if (any(grepl("'", as.character(unlist(o$allow_chars)), fixed = TRUE)))
             add("error", what, ": 'allow_chars' must not include a single ",
                 "quote")
