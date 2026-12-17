@@ -305,7 +305,7 @@
 #' in `tests/data/`. Each test case in the specification becomes a test
 #' that runs the job in its container and compares the outputs the way
 #' the Galaxy tests do; a further `-stub` test checks the module's wiring
-#' without R or a container. Run them with
+#' without running the job's script. Run them with
 #' `nf-test test <dir>/tests/main.nf.test`. A test case is left out, with
 #' a warning, when it lacks a single value for every input and option, or
 #' uses a file that cannot be staged or whose name another test file

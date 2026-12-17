@@ -360,8 +360,8 @@ These become `<tests>` in the Galaxy wrapper, and the referenced files are
 staged into `test-data/` next to the generated XML, the layout
 `planemo test` expects. The Nextflow module directory gets the same tests
 as [nf-test](https://www.nf-test.com) cases in `tests/main.nf.test`, with
-the files in `tests/data/`, plus a `-stub` test that runs without R or a
-container. A case that lacks a single value for every input and option,
+the files in `tests/data/`, plus a `-stub` test that checks the wiring without
+running the job's script. A case that lacks a single value for every input and option,
 or uses a file that cannot be staged or whose name another test file
 shares, is left out with a warning. Comparisons other than `diff` and
 `has_text` become a size check. Keep test data tiny (the DESeq2 example simulates
